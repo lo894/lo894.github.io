@@ -272,6 +272,19 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 @media(max-width:520px){#photoBar{font-size:12.5px;gap:6px;bottom:14px;padding:6px 8px 6px 13px}#photoBar button{padding:7px 11px;font-size:12.5px}}
 /* 配乐按钮：窄屏收进顶栏会挤到计时块，手机上隐藏（N 键与静音键仍可用） */
 @media(max-width:560px){#bgm{display:none}}
+/* ==== v3 · 雪线明信片 ==== */
+#postcard{margin:0 0 .9em;border-radius:.78em;overflow:hidden;border:1px solid #ffffff33;box-shadow:0 12px 32px #00122666;background:#08192e}
+#postcard canvas{display:block;width:100%;height:auto;aspect-ratio:1120/630}
+#postcard .pc-bar{display:flex;align-items:center;gap:.5em;padding:.5em;background:#05121fcc}
+#postcard .pc-bar button{flex:0 0 auto;font-size:.86em;padding:.6em .95em;border-radius:8px;border:1px solid #ffffff38;background:#ffffff10;color:#eafcff;cursor:pointer}
+#postcard .pc-bar button:hover{background:#ffffff22}
+#postcard .pc-bar button.primary{flex:1;background:linear-gradient(110deg,#ffd98a,#ffb850);color:#1b2a3a;border-color:transparent;font-weight:800}
+#postcard .pc-bar button.primary:hover{background:#ffe0a0}
+#postcard .pc-bar button[hidden]{display:none}
+#postcard .pc-tip{flex:0 0 auto;font-size:.78em;color:#8fd9c8;padding-right:.4em}
+#postcard .pc-tip:empty{display:none}
+#screen:not([data-state="pause"]):not([data-state="done"]) #postcard{display:none}
+@media(max-width:700px){#postcard{margin-bottom:.7em}}
 </style>
 </head>
 <body>
@@ -333,6 +346,14 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  <div class="card">
   <div class="kicker" id="eyebrow"></div>
   <h2 id="result"></h2>
+  <div id="postcard">
+     <canvas id="pcCanvas" width="1120" height="630" role="img" aria-label="这一趟的雪线明信片"></canvas>
+     <div class="pc-bar">
+       <button class="primary" id="pcSave" type="button">保存明信片</button>
+       <button id="pcShare" type="button" hidden>分享</button>
+       <span class="pc-tip" id="pcTip"></span>
+     </div>
+   </div>
   <div id="stats"></div><div id="note"></div>
   <div class="buttons"><button class="primary" id="resume"></button><button id="toRace" class="second" hidden>开始正赛</button><button class="second" id="back">返回山顶</button></div>
  </div>
@@ -7706,6 +7727,7 @@ function change(v){
 }
 function clearInput(){touchGrab=false;keys.clear();touchBrake=steerMouse=pushing=false;touchId=null;mouse=0;}
 function reset(){
+ snapshotTrip();
  P={s:0,u:0,speed:0,vx:0,lean:0,time:0,bank:TIME_START,score:0,combo:0,topCombo:0,pot:0,bankN:0,bankSum:0,hits:0,perfect:0,fastest:0,index:0,
     boost:0,charge:0,crashes:0,air:0,zv:0,invul:0,shock:0,brake:0,pop:0,msg:0,text:'',bad:false,ring:0,guide:0,tip:'',dip:0,rail:0,lift:0,board:null,splits:[],flying:false,echo:0,stars:0,style:0,poseTime:0,styleState:'idle',landings:0,fumbles:0,landingTime:0,stable:false};
  initMoves(P);initJourney(P);
@@ -7744,9 +7766,204 @@ function boost(){
  P.charge=0;P.boost=2.65;P.speed=clamp(P.speed+5,24.5,P.flight?(P.shine>0?56:49):140/3.6);
  tone(105,.53,.22,738,0,'triangle');instruct('疾风冲刺',1.35);
 }
+// ==== v3 · 雪线明信片 ====
+// 数据流：reset() 开头把「上一趟」的轨迹与结算快照存进 lastTrip（此时 P 还是上一趟的）；再重开新一趟。
+let lastTrip=null,pcData=null,pcTipT=0;
+const pcScenes=[[0.58,0.20,'#ffd27a','#ff9f58','#ffe6a8'],[0.20,0.24,'#7fd0ff','#3d8fe0','#cfeaff'],[0.14,0.30,'#6fd3c0','#1d6e79','#a9f0e2'],[0.42,0.22,'#b6a1ff','#6f63e0','#e5dcff'],[0.34,0.20,'#a9c8ff','#4d6fb8','#e2eeff'],[0.62,0.18,'#63ffe5','#3b8cff','#c9a6ff']];
+
+// ---- 记录：reset 清空 P 之前留一份「上一趟」的轨迹和结果快照 ----
+function snapshotTrip(){
+ let track=recording&&recording.count>20?recording:null;
+ if(!track){
+   try{const tr=best().track;if(Array.isArray(tr)&&tr.length>stride*20)track={count:Math.floor(tr.length/stride),samples:tr}}catch(err){}
+ }
+ lastTrip={track,win:false,end:true,phase:'finish',p:P?Object.assign({},P):{},mode};
+}
+
+// ---- 场景：按终点所在区域取色（光晕位置 + 三色） ----
+function pcScene(){
+ return pcScenes[clamp(zone(pcData?pcData.p.s:0),0,pcScenes.length-1)]||pcScenes[0];
+}
+
+// ---- 轨迹取样：本趟录制 → 旧 trip → 个人最佳轨迹 ----
+function pcTrack(){
+ const pick=tr=>tr&&tr.count>20?tr:null;
+ let t=pick(lastTrip&&lastTrip.track)||pick(recording);
+ if(t)return t;
+ try{const tr=best().track;if(Array.isArray(tr)&&tr.length>stride*20)return {count:Math.floor(tr.length/stride),samples:tr}}catch(err){}
+ return null;
+}
+
+// ---- 诗句：按结局/模式/本趟亮点挑一句 ----
+function pcPoem(d){
+ if(d.phase==='pause')return '风还在，雪线还没走完。';
+ const p=d.p;
+ if(d.win&&p.orbits>=arcs.length&&arcs.length)return '你把整条星轨，都摘进了极光。';
+ if(d.win&&p.auroras>0)return '心流开路，雪线尽头是海。';
+ if(d.win)return '穿过'+zones[zone(p.s)]+'，抵达极光之海。';
+ if(d.mode===2)return '雪崩在身后，速度在风里。';
+ if(d.mode===1)return '时间耗尽了，但风记住了你。';
+ if(d.mode===3)return '没有终点，也没有雪崩，只有风和雪。';
+ return '雪线还长，下一趟再追。';
+}
+function pcDist(n){return n>=1000?(n/1000).toFixed(2)+' km':Math.round(n)+' m'}
+
+// ---- 绘图：1120×630 的明信片 ----
+function paintPostcard(){
+ const cv=$('pcCanvas');if(!cv)return false;
+ const W=cv.width,H=cv.height,g=cv.getContext('2d');if(!g)return false;
+ const d=pcData;if(!d)return false;
+ const p=d.p,mode=d.mode,win=d.win,phase=d.phase;
+ const sc=pcScene();
+ const sunX=clamp(sc[0],0.1,0.9)*W,sunY=clamp(sc[1],0.1,0.44)*H;
+ const c1=sc[2],c2=sc[3],c3=sc[4];
+ const zIdx=zone(p.s);
+
+ // 1) 夜空渐变
+ const bg=g.createLinearGradient(0,0,W*.35,H);
+ bg.addColorStop(0,'#0a2138');bg.addColorStop(.45,'#12385a');bg.addColorStop(1,'#1d5170');
+ g.fillStyle=bg;g.fillRect(0,0,W,H);
+
+ // 2) 星星（固定种子，每次画出来一样）
+ let seed=20261225;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let i=0;i<170;i++){
+   const x=rnd()*W,y=rnd()*H*.62,r=.7+rnd()*1.5;
+   g.globalAlpha=.28+rnd()*.6;g.fillStyle='#e8f7ff';g.beginPath();g.arc(x,y,r,0,7);g.fill();
+ }
+ g.globalAlpha=1;
+
+ // 3) 区域光晕（太阳 / 月 / 极光团）
+ const halo=g.createRadialGradient(sunX,sunY,0,sunX,sunY,H*.72);
+ halo.addColorStop(0,c3);halo.addColorStop(.16,c1);halo.addColorStop(.46,c2);halo.addColorStop(1,'#00000000');
+ g.globalAlpha=.6;g.fillStyle=halo;g.fillRect(0,0,W,H);g.globalAlpha=1;
+ g.beginPath();g.arc(sunX,sunY,34,0,7);g.fillStyle=c3;g.globalAlpha=.95;g.fill();g.globalAlpha=1;
+
+ // 4) 极光带
+ for(const [yy,amp,alpha,col] of [[140,44,.22,'#7dffe0'],[204,32,.17,'#b38cff'],[86,26,.14,'#7de8ff'],[258,26,.10,c1]]){
+   g.beginPath();
+   for(let x=0;x<=W;x+=8){const t=x/W,y=yy+Math.sin(t*6.2+yy*.01)*amp+Math.sin(t*15.3)*amp*.35;x?g.lineTo(x,y):g.moveTo(x,y)}
+   g.strokeStyle=col;g.globalAlpha=alpha;g.lineWidth=3;g.stroke();g.globalAlpha=1;
+ }
+
+ // 5) 山脊剪影：用赛道的真实高程 Y(s) 铺出从起点到终点的雪线山脉
+ const N=180,ridge=[];let yMin=Infinity,yMax=-Infinity;
+ for(let i=0;i<=N;i++){
+   const tt=i/N,yy=Y(tt*LENGTH);ridge.push(yy);if(yy<yMin)yMin=yy;if(yy>yMax)yMax=yy;
+ }
+ const span=(yMax-yMin)||1,ridgeTop=H*.33,ridgeBot=H*.99;
+ const ridgeY=tt=>ridgeBot-((ridge[Math.round(clamp(tt,0,1)*N)]-yMin)/span)*(ridgeBot-ridgeTop);
+ // 远山淡层（增加纵深）
+ g.beginPath();g.moveTo(0,H);
+ for(let i=0;i<=N;i++){const tt=i/N;g.lineTo(tt*W,ridgeY(tt)-18-Math.sin(tt*23.4)*7)}
+ g.lineTo(W,H);g.closePath();g.fillStyle='rgba(24,58,92,.55)';g.fill();
+ // 主山体
+ const body=g.createLinearGradient(0,ridgeTop,0,H);
+ body.addColorStop(0,'#1c4c76');body.addColorStop(.42,'#0f2f4c');body.addColorStop(1,'#06141f');
+ g.beginPath();g.moveTo(0,H);
+ for(let i=0;i<=N;i++){g.lineTo((i/N)*W,ridgeY(i/N))}
+ g.lineTo(W,H);g.closePath();g.fillStyle=body;g.fill();
+ // 山脊线：雪顶高光 + 场景色光边
+ g.beginPath();for(let i=0;i<=N;i++){const tt=i/N,y=ridgeY(tt);i?g.lineTo(tt*W,y):g.moveTo(tt*W,y)}
+ g.strokeStyle='#e4f4ff';g.globalAlpha=.55;g.lineWidth=2.4;g.stroke();
+ g.strokeStyle=c1;g.globalAlpha=.42;g.lineWidth=10;g.stroke();g.globalAlpha=1;
+
+ // 6) 这一趟的轨迹：沿线画在雪坡上，横向偏移 u 让每条线都独一无二
+ const tr=pcTrack();
+ if(tr){
+   const a=tr.samples,n=tr.count;
+   const mapX=i=>22+(i/(n-1))*(W-60);
+   const mapY=i=>{const u=clamp(a[i*stride+1]*.01,-9,9);return ridgeY(i/(n-1))-10+u*2.6};
+   g.lineJoin='round';g.lineCap='round';
+   const draw=(col,w,alpha,glow)=>{g.beginPath();for(let i=0;i<n;i++){const x=mapX(i),y=mapY(i);i?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle=col;g.globalAlpha=alpha;g.lineWidth=w;g.shadowColor=col;g.shadowBlur=glow;g.stroke();g.shadowBlur=0;g.globalAlpha=1;};
+   draw(c2,11,.42,26);draw(c1,5.2,.95,16);draw('#ffffff',2,.98,7);
+   // 起点 / 此刻
+   g.beginPath();g.arc(mapX(0),mapY(0),6,0,7);g.fillStyle='#ffffff';g.fill();
+   g.beginPath();g.arc(mapX(n-1),mapY(n-1),8,0,7);g.fillStyle=c3;g.shadowColor=c1;g.shadowBlur=22;g.fill();g.shadowBlur=0;
+   g.font='700 17px "PingFang SC","Microsoft YaHei",sans-serif';g.textAlign='left';g.fillStyle='#ffffff';
+   g.fillText('此刻',clamp(mapX(n-1)+12,0,W-56),clamp(mapY(n-1)-8,28,H-140));
+ }
+
+ // 7) 顶部：标签左、模式·区域右
+ g.fillStyle='rgba(4,16,30,.42)';g.fillRect(0,0,W,92);
+ g.textAlign='left';g.fillStyle='#eafcff';g.font='800 26px "PingFang SC","Microsoft YaHei",sans-serif';
+ g.fillText('雪线明信片',32,52);
+ g.fillStyle='rgba(207,236,250,.62)';g.font='700 15px "PingFang SC","Microsoft YaHei",sans-serif';
+ g.fillText('S N O W L I N E',31,76);
+ g.textAlign='right';g.fillStyle='rgba(234,252,255,.86)';g.font='700 19px "PingFang SC","Microsoft YaHei",sans-serif';
+ g.fillText(['星海之旅','追时挑战','雪崩绝境','自由漫游'][mode]+'　·　'+zones[zIdx],W-32,55);
+
+ // 8) 底部：诗句 + 数据 + 得分
+ const BY=H-122,ps=g.createLinearGradient(0,BY,0,H);
+ ps.addColorStop(0,'rgba(3,12,24,0)');ps.addColorStop(.35,'rgba(3,12,24,.62)');ps.addColorStop(1,'rgba(3,12,24,.82)');
+ g.fillStyle=ps;g.fillRect(0,BY,W,H-BY);
+ // 诗句（楷体手写感 + 轻描边易读）
+ const poem=pcPoem(d);
+ g.textAlign='left';g.font='italic 700 40px "Kaiti SC","STKaiti","KaiTi","PingFang SC","Microsoft YaHei",serif';
+ g.fillStyle='rgba(0,0,0,.6)';g.fillText(poem,34,H-72);
+ g.fillStyle='#fff6dc';g.fillText(poem,32,H-74);
+ // 一行关键数据
+ g.fillStyle='rgba(207,236,250,.84)';g.font='600 18px "PingFang SC","Microsoft YaHei",sans-serif';
+ const bits=[];if(phase==='pause')bits.push('已滑 '+pcDist(p.s));else{if(p.time)bits.push('用时 '+timeStr(p.time));bits.push('旗门 '+p.hits+'/40','心流 '+p.auroras+' 次');}
+ if(p.bankN)bits.push('兑现 '+p.bankN+' 次');
+ bits.push('极速 '+Math.round(p.fastest*3.6)+' km/h');if(p.crashes)bits.push('碰撞 '+p.crashes+' 次');
+ g.fillText(bits.join('　·　'),32,H-36);
+ // 右下得分
+ if(phase!=='pause'){
+   g.textAlign='right';g.fillStyle='#ffd98a';g.font='800 46px "PingFang SC","Microsoft YaHei",sans-serif';
+   g.fillText(num(p.score),W-30,H-42);
+   g.fillStyle='rgba(207,236,250,.62)';g.font='700 14px "PingFang SC","Microsoft YaHei",sans-serif';
+   g.fillText(pcDist(p.s)+'　·　得分',W-30,H-16);
+ }
+ // 左下落款
+ g.textAlign='left';g.fillStyle='rgba(207,236,250,.5)';g.font='600 14px "PingFang SC","Microsoft YaHei",sans-serif';
+ const now=new Date(),pad=n=>('0'+n).slice(-2);
+ g.fillText(now.getFullYear()+'.'+pad(now.getMonth()+1)+'.'+pad(now.getDate())+'　·　SNOWLINE',32,H-8);
+ return true;
+}
+
+// ---- 保存 PNG ----
+function savePostcard(){
+ const cv=$('pcCanvas');if(!cv||!pcData)return;
+ try{
+   const url=cv.toDataURL('image/png');
+   const a=document.createElement('a');
+   const now=new Date(),pad=n=>('0'+n).slice(-2);
+   a.download='雪线明信片-'+zones[zone(pcData.p.s)]+'-'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+pad(now.getHours())+pad(now.getMinutes())+'.png';
+   a.href=url;document.body.appendChild(a);a.click();a.remove();
+   pcNote('已保存 ✓');
+ }catch(err){pcNote('保存失败 · 可长按图片保存')}
+}
+// ---- 分享：支持文件分享（移动端）就调系统分享，否则回退保存 ----
+function sharePostcard(){
+ const cv=$('pcCanvas');if(!cv)return;
+ if(typeof cv.toBlob!=='function'){savePostcard();return}
+ cv.toBlob(async b=>{
+   if(!b){savePostcard();return}
+   const f=new File([b],'雪线明信片.png',{type:'image/png'});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){
+     try{await navigator.share({files:[f],title:'雪线疾降 · 雪线明信片',text:pcPoem(pcData)});pcNote('已分享 ✓');return}
+     catch(err){if(err&&err.name==='AbortError')return}
+   }
+   savePostcard();
+ },'image/png');
+}
+function pcNote(msg){
+ const t=$('pcTip');if(!t)return;t.textContent=msg||'';
+ clearTimeout(pcTipT);pcTipT=setTimeout(()=>{t.textContent=''},2400);
+}
+// ---- 入口：displayModal 里调用；决定 #postcard 的显示与分享按钮可见性 ----
+function showPostcard(data){
+ pcData=data;
+ try{
+   if(!paintPostcard())return;
+   const sh=$('pcShare');
+   if(sh)sh.hidden=!(typeof navigator.canShare==='function'&&(()=>{try{return navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]})}catch(err){return false}})());
+ }catch(err){}
+}
 function displayModal(end,win=false,rec=''){
  if(drill){lessonPanel(end);return}
  $('toRace').hidden=true;
+ showPostcard({win:!!win,end:!!end,phase:end?'finish':'pause',p:Object.assign({},P),mode});
  write('eyebrow','SNOWLINE　/　'+['星海之旅','追时挑战','雪崩绝境','自由漫游'][mode]+(end&&win?'　/　'+(P.hits===40&&P.airs===airCount()?'全门全环':P.hits+P.airs>=50?'金牌':P.hits+P.airs>=36?'银牌':'完赛')+(P.bankN?' · 兑现 '+P.bankN+' 次':''):''));
  write('result',!end?'旅程暂停':!win?(mode===2?'被雪崩追上':'时间耗尽'):mode===2?'成功突围':'抵达极光湾');
  const data=[['滑行时间',timeStr(P.time)],['总得分',num(P.score)],['旗门 · 精准 '+P.perfect,P.hits+' / 40'],['空中门 · 支线 '+P.bonusRings,P.airs+' / '+airCount()],['鲸流飞行',P.wakeSec.toFixed(1)+' 秒'],['精准着陆',P.safe+' / 3'],['惊险擦过',P.near+' 次'],['心流爆发',P.auroras+' 次'],['雪崩冲浪',mode===1||mode===3?'—':P.surfs+' / 3'],['极速',Math.round(P.fastest*3.6)+' km/h'],['星轨 · 摘星 '+P.crystals,P.orbits+' / '+arcs.length],['碰撞',P.crashes+' 次']];
@@ -8076,6 +8293,8 @@ function bind(){
  $('pov').onclick=()=>{setView(!follow);$('pov').blur()};setView(false);
  $('escape').onclick=()=>choose(2);$('start').onclick=begin;$('race').onclick=()=>choose(0);$('trial').onclick=()=>choose(1);$('free').onclick=()=>choose(3);
  $('restart').onclick=begin;$('hold').onclick=pause;$('mute').onclick=silence;
+ $('pcSave').onclick=()=>{savePostcard();$('pcSave').blur()};
+ $('pcShare').onclick=()=>{sharePostcard();$('pcShare').blur()};
  $('bgm').onclick=()=>{toggleBgm();$('bgm').blur()};
  $('photoBtn').onclick=()=>{togglePhoto();$('photoBtn').blur()};
  $('photoShot').onclick=snap;$('photoExit').onclick=()=>{if(photo)togglePhoto()};
