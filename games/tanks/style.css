@@ -1,0 +1,152 @@
+/* 坦克大作战 · 网页版样式 v4 —— 钢铁战场 / 军事街机风 */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background:
+    radial-gradient(1200px 620px at 50% -10%, #2a5a8f 0%, #173a5c 55%, #0e2238 100%);
+  color: #e8eef7;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+#app { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+.screen { width: 100%; max-width: 720px; }
+.hidden { display: none !important; }
+
+/* ===== 主页 ===== */
+.home-card {
+  background: linear-gradient(180deg, #213a5c 0%, #16273f 100%);
+  border: 1px solid #3a5a82;
+  border-radius: 18px;
+  padding: 26px 22px 22px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.badge {
+  display: inline-block; font-size: 12px; letter-spacing: 2px; font-weight: 700;
+  color: #ffce3f; background: rgba(255,180,63,0.12);
+  border: 1px solid rgba(255,180,63,0.4); border-radius: 999px;
+  padding: 4px 12px; margin-bottom: 10px;
+}
+.logo {
+  font-size: 44px; font-weight: 900; letter-spacing: 2px; line-height: 1.05;
+  background: linear-gradient(180deg, #ffe7a0, #ffb43f 60%, #e8872a);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 2px 0 rgba(0,0,0,0.25); margin: 4px 0;
+}
+.tagline { color: #9fb0c8; font-size: 14px; margin-bottom: 14px; }
+.story-box {
+  background: rgba(123,191,90,0.08); border-left: 3px solid #7bbf5a;
+  border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #cdd8ea; line-height: 1.7; margin-bottom: 18px;
+}
+.story-box strong { color: #a8e08a; }
+
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.mode-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; cursor: pointer; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid #3a5a82; background: #1a2b44; color: #eef4fc;
+  transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+}
+.mode-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,0.4); }
+.mode-card .icon { font-size: 26px; }
+.mode-card .title { font-weight: 800; font-size: 17px; }
+.mode-card .desc { font-size: 12px; color: #93a3bd; }
+.mode-card.campaign { border-color: #ffb43f; }
+.mode-card.survival { border-color: #4db6ff; }
+.mode-card.time { border-color: #b98bff; }
+.mode-card.boss { border-color: #ff6a6a; }
+.mode-card.campaign:hover { box-shadow: 0 10px 24px rgba(255,180,63,0.25); }
+.mode-card.boss:hover { box-shadow: 0 10px 24px rgba(255,106,106,0.25); }
+
+.settings { display: flex; gap: 18px; justify-content: center; margin-bottom: 14px; }
+.toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #b9c6dc; cursor: pointer; }
+.toggle input { width: 16px; height: 16px; accent-color: #ffb43f; }
+
+.controls-hint { text-align: center; font-size: 12.5px; color: #8ea0bd; line-height: 1.8; }
+.controls-hint b { color: #ffce3f; }
+.controls-hint small { color: #6f80a0; }
+
+/* ===== 游戏页 ===== */
+#hud {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  background: linear-gradient(180deg, #1c3050, #142742);
+  border: 1px solid #3a5a82; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
+}
+.hud-item { display: flex; flex-direction: column; align-items: center; min-width: 46px; }
+.hud-label { font-size: 10px; color: #7e8eaa; letter-spacing: 1px; }
+.hud-item span:last-child { font-size: 16px; font-weight: 800; color: #eaf1fb; }
+.hud-item.score span:last-child { color: #ffce3f; }
+.hud-item.bt span:last-child { color: #6fd0ff; font-size: 13px; }
+.hud-item.combo span { color: #ff7a3f; font-size: 16px; font-weight: 900; }
+.hud-item.combo:empty, #hud-combo-wrap:empty { display: none; }
+.hud-actions { margin-left: auto; display: flex; gap: 8px; }
+.icon-btn {
+  background: #284067; color: #e6eefb; border: 1px solid #3a5a82; border-radius: 9px;
+  padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.icon-btn:hover { background: #2c3c5a; }
+
+#stage { position: relative; width: 100%; max-width: 624px; margin: 0 auto; }
+#game {
+  display: block; width: 100%; height: auto; aspect-ratio: 1 / 1;
+  background: #102b46; border: 1px solid #3a5a82; border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.5); touch-action: none;
+}
+
+#mode-hint {
+  text-align: center; font-size: 12.5px; color: #9fb0c8;
+  background: rgba(20,28,44,0.7); border: 1px solid #2a3650; border-radius: 10px;
+  padding: 8px 12px; margin-top: 10px;
+}
+
+/* ===== 弹窗 ===== */
+.overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10,18,32,0.72); border-radius: 12px; padding: 18px; z-index: 5;
+}
+.overlay.hidden { display: none; }
+.panel {
+  width: 100%; max-width: 420px; background: linear-gradient(180deg,#1e2d47,#15233b);
+  border: 1px solid #3a5a82; border-radius: 16px; padding: 22px; text-align: center;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+}
+.panel h2 { font-size: 22px; font-weight: 900; color: #ffce3f; margin-bottom: 10px; }
+.panel p { font-size: 14px; color: #cdd8ea; line-height: 1.8; white-space: pre-line; margin-bottom: 16px; }
+#ov-buttons { display: flex; flex-direction: column; gap: 10px; }
+.btn {
+  background: linear-gradient(180deg, #ffce3f, #f0a01f); color: #2a1a00; border: none;
+  border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn.secondary { background: #284067; color: #e6eefb; border: 1px solid #3a5a82; }
+
+/* ===== 触屏控制 ===== */
+#touch-controls { display: none; }
+@media (pointer: coarse), (max-width: 760px) {
+  #touch-controls {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    margin-top: 12px; gap: 12px;
+  }
+  .mode-grid { grid-template-columns: 1fr 1fr; }
+}
+#dpad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; }
+#dpad button { background: rgba(40,64,103,0.92); color: #e6eefb; border: 1px solid #3a5a82; border-radius: 12px; font-size: 20px; }
+#dpad #btn-up { grid-area: 1 / 2; }
+#dpad #btn-left { grid-area: 2 / 1; }
+#dpad #btn-down { grid-area: 3 / 2; }
+#dpad #btn-right { grid-area: 2 / 3; }
+.touch-right { display: flex; gap: 12px; align-items: flex-end; }
+.touch-right button {
+  width: 74px; height: 74px; border-radius: 50%; font-size: 26px; font-weight: 800;
+  border: 1px solid #34435f; color: #fff;
+}
+#fire-btn { background: radial-gradient(circle at 50% 35%, #ff8a5a, #e0412e); }
+#btn-bt { background: radial-gradient(circle at 50% 35%, #6fd0ff, #2b7fd0); }
+.touch-right button:active { transform: scale(0.94); }
+
+/* 桌面端隐藏触屏按钮 */
+@media (pointer: fine) and (min-width: 761px) {
+  #touch-controls { display: none !important; }
+}
