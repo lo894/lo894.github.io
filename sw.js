@@ -21,8 +21,9 @@
    v15：奖项板块新增 RST 先进机器人及仿真技术大赛 国赛三等奖 / 湖南赛区一等奖
         两张证书特写 + 详情 + 经历时间轴条目（index.html 结构变了，升版本号）。
    v18：作品区恢复「粒子星球」「坦克大战」两个可点链接（指向 games/ 子站）。
-   v19：飞机大战也收进 games/airplane/，作品区三张游戏卡统一指向站内子站。 */
-var CACHE = 'lxy-site-v19';
+   v19：飞机大战也收进 games/airplane/，作品区三张游戏卡统一指向站内子站。
+   v20：评审第二轮：板块标题语义化 h2 / JSON-LD Person / 作品卡技术细节 / GitHub 入口 / manifest 去竖屏锁。 */
+var CACHE = 'lxy-site-v20';
 var SHELL = [
   './',
   './index.html',
