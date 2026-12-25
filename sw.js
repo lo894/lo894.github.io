@@ -20,7 +20,7 @@
         pull 成功后改为以云端为准重建列表（reconcile），并兜底清理测试残留。
    v15：奖项板块新增 RST 先进机器人及仿真技术大赛 国赛三等奖 / 湖南赛区一等奖
         两张证书特写 + 详情 + 经历时间轴条目（index.html 结构变了，升版本号）。 */
-var CACHE = 'lxy-site-v15';
+var CACHE = 'lxy-site-v16';
 var SHELL = [
   './',
   './index.html',
