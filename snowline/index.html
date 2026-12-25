@@ -351,6 +351,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
      <div class="pc-bar">
        <button class="primary" id="pcSave" type="button">保存明信片</button>
        <button id="pcShare" type="button" hidden>分享</button>
+       <button id="leapSave" type="button" hidden>保存鲸跃定格</button>
        <span class="pc-tip" id="pcTip"></span>
      </div>
    </div>
@@ -4582,10 +4583,10 @@ function polarVeils(){
 }
 function skyDome(){
  const map=panorama();
- const uniforms={sun,storm:frost,skyMap:{value:starfield()},ribbon:{value:polarVeils()},now:clockU,pano:{value:map},pose:{value:new T.Matrix4()},optics:{value:new T.Vector3()}};
+ const uniforms={sun,storm:frost,skyMap:{value:starfield()},ribbon:{value:polarVeils()},now:clockU,pano:{value:map},pose:{value:new T.Matrix4()},optics:{value:new T.Vector3()},whaleFlash};
  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:true,
  vertexShader:'varying vec2 screen; void main(){screen=position.xy;gl_Position=vec4(position.xy,1.,1.);}',
- fragmentShader:`uniform sampler2D pano,skyMap,ribbon; uniform float sun,storm;uniform float now; uniform mat4 pose; uniform vec3 optics; varying vec2 screen;
+ fragmentShader:`uniform sampler2D pano,skyMap,ribbon; uniform float sun,storm;uniform float now;uniform float whaleFlash; uniform mat4 pose; uniform vec3 optics; varying vec2 screen;
  void main(){
    vec3 v=normalize(mat3(pose)*vec3(screen*optics.xy,-1.));
    vec2 q=vec2(.5+atan(v.x,abs(v.z))/4.2,1.-(658.-asin(v.y)*853.3333)/1216.);
@@ -4618,6 +4619,10 @@ function skyDome(){
    float fan=.83+.12*sin(atan(solar.y,solar.x)*37.+now*.054)+.05*sin(atan(solar.y,solar.x)*107.);
    lit+=vec3(.28,.25,.12)*halo*fan;
    vec3 result=mix(nocturne,lit,sun);
+   // 终局鲸跃：极光海面被跃出的鲸带起一层冷白讯号，贴地平线那一带更亮。
+   float seam=exp(-abs(a.y-.011)*24.);
+   result+=vec3(.60,.94,1.)*whaleFlash*(.05+.55*seam)*(.5+.5*sin(a.x*61.+now*1.7));
+   result+=vec3(.42,.92,1.)*whaleFlash*.16;
    // A ringed ice giant, integrated behind the painted ridgelines.
    // The two halves of the tilted annulus occult different sides of the disc.
    vec2 base=(a-vec2(-.105-.27*(1.-sun),.233+.013*cos(now*.08)))/.199;
@@ -5643,12 +5648,52 @@ function buildWhale(){
  for(let j=0;j<3;j++)scene.add(shoal[j]);
  escort=cetacean.clone();scene.add(escort);
 }
+// ==== w3 · 分区鲸痕：每个区域只露一次鲸的痕迹 ====
+// s=触发位置，z=所在分区，tag=路标文字，d=时长（秒）
+const whaleMarks=[{s:0,z:0,tag:'雪下巨影',d:2.6},{s:790,z:1,tag:'云中长鸣',d:2.6},{s:1810,z:2,tag:'冰下回声',d:2.4},{s:3300,z:3,tag:'天门跃影',d:2.2},{s:4190,z:4,tag:'鲸掀雪崩',d:2.6},{s:5940,z:5,tag:'极光鲸影',d:3.0}];
+function markSeen(i){P.markSeen=Math.max(P.markSeen||0,i)}
+// 鲸歌导航：把下一道金环 / 下一段暖风环的方向交给鲸鸣。离得越远，声音越小、越闷；
+// 玩家偏出航线时声像偏向那一侧，已经在线上就安静。
+function whaleNavTick(dt){
+ const p=P;
+ if(state!=='active'||!sound||!ac||!p||p.flight||drill)return;
+ whaleSongT+=dt;whaleSongNext=max(0,whaleSongNext-dt);
+ let tx=null,tfar=1,label='';
+ const b=banks.length?banks.find(b=>b.s>p.s+8&&!b.done):null;
+ if(b){tx=b.u||0;tfar=clamp((b.s-p.s)/520,0,1);label='金环'}
+ else{
+   for(const f of skies){if(f.b>p.s+10&&f.hoops.length){const h=f.hoops.find(h=>h.s>p.s+6)||f.hoops[0];tx=h.x-(h.lane||0);tfar=clamp((f.a-p.s)/900,0,1);label='暖风';break}}
+ }
+ if(tx==null||tfar<=0)return;
+ const dx=tx-p.u,txw=X(p.s+ (b?(b.s-p.s):40))+dx;
+ whaleNav.x=txw;whaleNav.h=(Y(p.s)+1.2);whaleNav.label=label;
+ const off=abs(dx);
+ const rel=clamp(dx/14,-1,1),want=rel*(1-.35*tfar);
+ // 玩家已贴近目标航线，不吵
+ if(off<2.4){whaleSongPan=mix(whaleSongPan,want,1-exp(-dt*3));return}
+ const drifting=abs(want-whaleSongPan)>.42;
+ whaleSongPan=mix(whaleSongPan,want,1-exp(-dt*3.5));
+ if(whaleSongNext<=0&&(!drifting||whaleSongT>6.5)){
+   callWhale(.92+.2*(1-tfar),whaleSongPan,.3+.55*(1-tfar));
+   whaleSongNext=2.4+1.9*tfar;whaleSongT=0;
+ }
+ // 视觉路标：只在真的偏得明显、且当前没有别的引导时补一句（用 whaleSongT 计时，不受慢镜 anim 影响）
+ const thresh=label==='金环'?5.6:7.5;
+ if(!leap&&!p.guide&&!p.bannerT&&!p.msg&&zone(p.s)<5&&off>thresh&&whaleSongT>5.5){
+   whaleSongT=0;
+   instruct((dx>0?'鲸歌从右边来 · ':'鲸歌从左边来 · ')+(label==='金环'?'跟着金环走':'贴着暖风飞'),1.5);
+ }
+}
 function visit(s,t,atHome){
  swimU.value=t;resonance.value=P.echo||0;
+ // 当前正在播放的分区鲸痕（极光之海那段会点亮海面冷光）
+ if(mark&&(atHome||state!=='active')){mark=null;whaleFlash.value=0}
+ if(mark){const u=ease(0,mark.a.d,mark.t);whaleFlash.value=mark.a.z===5?u*(1-ease(mark.a.d*.72,mark.a.d,mark.t)):0}
+ if(mark&&mark.a.z===3)resonance.value=max(resonance.value,.55*sin(PI*clamp(mark.t/mark.a.d)));
  // An escort rises in the outbound lane and banks clear of the next
  // gate. Its luminous pulse answers the collected star in real time.
  const pass=leaps.find(a=>s>a.s-48&&s<a.s+133);
- escort.visible=!!pass&&!atHome;
+ escort.visible=!!pass&&!atHome&&!mark;
  if(escort.visible){
    const p=s-pass.s,side=pass.i%2?1:-1;
    const glide=ease(-48,133,p),z=s+40-14*glide;
@@ -5669,7 +5714,7 @@ function visit(s,t,atHome){
    const lane=(small?j===1?44:61:28)-(atHome?walk:(id?68:52)*walk);
    const off=small?j*32:0;
    const size=small?(j===1?.48:.32):id?1.31:1;
-   m.visible=k<span+off+44&&!(s>atlas(848)&&s<atlas(983));
+   m.visible=!mark&&k<span+off+44&&!(s>atlas(848)&&s<atlas(983));
    if(!m.visible)continue;
    m.scale.setScalar(size*(id?max(.00001,ease(0,33,k)):1));
    m.position.set(X(start+span*.51)+lane*d,Y(start)+(id?12.3:8.8)+sin(t*.7+j*1.1)*1.18+(small?j*3:0)-.065*k,-z-off);
@@ -5677,6 +5722,59 @@ function visit(s,t,atHome){
  }
 }
 
+// 每帧推进鲸痕：触发 → 姿态 → 收尾。只在 active 下走时间；暂停/结算时停住不动。
+function whaleMarkTick(t){
+ if(state!=='active'||leap){if(mark&&state!=='active'){mark=null;whaleFlash.value=0}return}
+ const s=P.s;
+ if(!mark){
+   const seen=P.markSeen||0;
+   for(let i=0;i<whaleMarks.length;i++){
+     const a=whaleMarks[i];
+     if(i>=seen&&s>=a.s&&s<a.s+22){mark={a,i,t:0};callWhale(.84+.06*i,i%2?-.45:.45,.6);tone(392,.2,.08,520);signal(P,a.tag+' · '+zones[a.z],1.5);break}
+   }
+   if(!mark)return;
+ }
+ const a=mark.a;
+ mark.t+=lastDt/((state==='active')?(leap?1:1):1);
+ if(mark.t>=a.d){P.markSeen=Math.max(P.markSeen||0,mark.i+1);mark=null;whaleFlash.value=0;return}
+ const k=clamp(mark.t/a.d),u=ease(0,1,k),fade=1-ease(.82,1,k)*0;
+ const w=shoal[0],z=s+30+14*u,base=X(s+26),h=Y(s+26); // x/y 锚在玩家前方 26m，跟随玩家推进，弯道不脱框
+ for(const m of shoal)m.visible=false;
+ w.visible=true;
+ const sway=sin(u*PI);
+ if(a.z===0){
+   // 日照金山：雪面下缓缓游过的巨影，只露背脊
+   w.scale.setScalar(1.05+.14*u);
+   w.position.set(base+sway*30-6,h-5.2+1.3*sway,-(z-2));
+   w.rotation.set(.1,.18+.12*sin(u*5),.06,'YXZ');
+ }else if(a.z===1){
+   // 云涛峡谷：云海里探出一截头背，伴随一声长鸣
+   w.scale.setScalar(1.14);
+   w.position.set(base+26*sway,h+8.6-2.2*u,-(z-4));
+   w.rotation.set(.5+.2*sin(u*4),.36+.26*u,0,'YXZ');
+ }else if(a.z===2){
+   // 苍松冰窟：冰壁下的蓝影贴着洞壁滑过
+   w.scale.setScalar(.92+.1*u);
+   w.position.set(base+16-12*u,h-8.4+1.8*sway,-(z+2));
+   w.rotation.set(-.08,PI+.16*sin(u*6),.08,'YXZ');
+ }else if(a.z===3){
+   // 风鲸天门：鲸从拱门间横穿航道上方
+   w.scale.setScalar(1.06);
+   w.position.set(base+sin(u*PI*1.3)*6,h+14+3.4*sway,-(s+22+14*u));
+   w.rotation.set(.06,.55*cos(u*PI)+.2,.22*sin(u*PI*2),'YXZ');
+ }else if(a.z===4){
+   // 暴雪山脊：鲸翻身，雪崩是它掀起来的
+   w.scale.setScalar(.62+.42*u);
+   w.position.set(base+46-30*u,h+5.2+8.4*sway,-(s+26+8*u));
+   w.rotation.set(-.42+.66*u,PI*.62-.36*u,.52*sin(u*PI),'YXZ');
+   for(let j=1;j<3;j++){const m=shoal[j];m.visible=u>.15;const vv=(u-.15)/.85;m.scale.setScalar(.34+.2*u);m.position.set(base+34+j*18-26*vv,h+3.4+2.4*sin(u*PI+j),-(s+20+j*9+6*vv));m.rotation.set(-.34+.5*u,PI*.62-.3*u,.2*sin(u*PI+j),'YXZ')}
+ }else{
+   // 极光之海：远海尽头，一道鲸影从极光里游过，海面被它点亮
+   w.scale.setScalar(1.55+.45*u);
+   w.position.set(base+64*sin(u*PI*.95),h+10+5*sway,-(s+52+16*u));
+   w.rotation.set(.05+.16*sin(u*4),PI*.5+.4*cos(u*PI),.1,'YXZ');
+ }
+}
 let gear,gearCam,skis=[],hands=[],spray,traces,stroke,trailAt=0,flakes,dots,particleHead=0;
 const pieces=420,tracks=256;
 function equipment(){
@@ -7626,6 +7724,7 @@ function bgmAudio(){
 }
 function bgmTick(t,on){
  if(!bgmBus)return;
+ if(leap)return; // 鲸跃定格期间：合唱/低鼓由 startLeap 手动编排，这里别抢
  const k=state==='active'?clamp(P.speed/38,0,1.4):0;
  // 总线音量：进游戏淡入，暂停/首页淡到很轻，静音或关掉配乐直接归零
  const want=!sound||!bgm?0:on?.62:state==='home'?.16:state==='pause'?.22:0;
@@ -7684,9 +7783,13 @@ function tone(f,d=.11,l=.24,end=f*1.3,delay=0,shape='sine'){
  o.connect(a).connect(master);o.start(t);o.stop(t+d+.02);
 }
 // Two slightly detuned voices sweep through the same pentatonic motif.
-function callWhale(shift=1){
+function callWhale(shift=1,pan=0,vol=1){
  if(!ac||!sound||!master)return;
- const t=ac.currentTime;
+ const t=ac.currentTime,out=ac.createGain();
+ // 鲸歌导航扩展：pan 为左右声像（-1 左 … +1 右），vol 为远近音量；不支持声像的浏览器直接连主输出。
+ out.gain.value=vol;
+ if(pan&&ac.createStereoPanner){const pn=ac.createStereoPanner();pn.pan.value=clamp(pan,-1,1);out.connect(pn).connect(master)}
+ else out.connect(master);
  for(const [f,delay,level] of [[109,0,.166],[163.5,.042,.084],[218.7,.11,.096],[327,.38,.034],[109.18,.42,.055]]){
    const o=ac.createOscillator(),a=ac.createGain(),u=t+delay;
    const base=f*shift;
@@ -7696,7 +7799,7 @@ function callWhale(shift=1){
    o.frequency.exponentialRampToValueAtTime(base*.661,u+2.66);
    a.gain.setValueAtTime(.0001,u);a.gain.linearRampToValueAtTime(level,u+.41);
    a.gain.exponentialRampToValueAtTime(.0001,u+2.79);
-   o.connect(a).connect(master);o.start(u);o.stop(u+2.82);
+   o.connect(a).connect(out);o.start(u);o.stop(u+2.82);
  }
 }
 function silence(){sound=!sound;audio();if(master)master.gain.setTargetAtTime(sound?.53:0,ac.currentTime,.03);if(bgmBus)bgmBus.gain.setTargetAtTime(sound&&bgm?.62:0,ac.currentTime,.1);
@@ -7708,6 +7811,17 @@ function togglePhoto(){
  write('photoNote','照片模式 · P 拍照 · H 退出');
 }
 function snap(){if(state==='active')shotQueued=true;}
+// 保存终局鲸跃定格帧（startLeap 时已抓好的 PNG 数据），不动照片模式的 saveShot。
+function saveLeapShot(){
+ try{
+   if(!lastLeapShot)return;
+   const a=document.createElement('a');
+   const now=new Date(),pad=n=>('0'+n).slice(-2);
+   a.download='雪线鲸跃定格-'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'-'+pad(now.getHours())+pad(now.getMinutes())+'.png';
+   a.href=lastLeapShot;document.body.appendChild(a);a.click();a.remove();
+   pcNote('已保存鲸跃定格 ✓');
+ }catch(err){pcNote('保存失败 · 可长按图片保存')}
+}
 function saveShot(){
  shotQueued=false;
  try{
@@ -7728,7 +7842,7 @@ function change(v){
 function clearInput(){touchGrab=false;keys.clear();touchBrake=steerMouse=pushing=false;touchId=null;mouse=0;}
 function reset(){
  snapshotTrip();
- P={s:0,u:0,speed:0,vx:0,lean:0,time:0,bank:TIME_START,score:0,combo:0,topCombo:0,pot:0,bankN:0,bankSum:0,hits:0,perfect:0,fastest:0,index:0,
+ P={markSeen:0,s:0,u:0,speed:0,vx:0,lean:0,time:0,bank:TIME_START,score:0,combo:0,topCombo:0,pot:0,bankN:0,bankSum:0,hits:0,perfect:0,fastest:0,index:0,
     boost:0,charge:0,crashes:0,air:0,zv:0,invul:0,shock:0,brake:0,pop:0,msg:0,text:'',bad:false,ring:0,guide:0,tip:'',dip:0,rail:0,lift:0,board:null,splits:[],flying:false,echo:0,stars:0,style:0,poseTime:0,styleState:'idle',landings:0,fumbles:0,landingTime:0,stable:false};
  initMoves(P);initJourney(P);
  for(const a of leaps)a.taken=false;
@@ -7741,11 +7855,22 @@ function reset(){
 }
 let rival=[];
 let photo=false,shotQueued=false;
+// ==== w3 · 鲸的情感线 / 终局鲸跃定格 ====
+const whaleFlash={value:0};         // 天空 shader 的冷白海面闪光（0..1）
+let whaleSongT=0,whaleSongNext=0,whaleSongPan=0,hintAt=-1e9; // 鲸歌导航：倒计时 / 声像 / 上次提示时刻
+let leap=null;                       // 终局鲸跃定格状态 {t,whale,fin,win,shot,explode,baseY,baseZ}
+let lastWin=null,lastRec='';         // 正在进行的终局结算（等定格结束再弹面板）
+let mark=null;                       // 当前正在播放的分区鲸痕 {a,i,t}
+let lastDt=1/60;                     // 上一帧真实 dt（给鲸痕推进用）
+let lastLeapShot=null;               // 定格帧 PNG dataURL
+let jumpShotPending=false;           // 本帧画完要抓一帧（终局定格）
+const whaleNav={x:0,h:0,label:''};   // 鲸歌指向的下一个目标（世界坐标，供导航线用）
 function begin(){
  recent();
  const pointer=state==='active'&&pushing?{touchId,steerMouse,mouse}:null;
  const held=[...heldMoves];
- audio();reset();anim=0;rival=best().splits||[];P.speed=8;P.fastest=8;if(!drill)launchEcho(best());change('active');for(const k of held)keys.add(k);
+ audio();reset();anim=0;leap=null;lastWin=null;whaleFlash.value=0;mark=null;whaleSongT=0;whaleSongNext=1.6;whaleSongPan=0;lastLeapShot=null;jumpShotPending=false;
+ rival=best().splits||[];P.speed=8;P.fastest=8;if(!drill)launchEcho(best());change('active');for(const k of held)keys.add(k);
  keyboardDrive=held.some(movementKey);
  if(pointer){pushing=true;touchId=pointer.touchId;steerMouse=pointer.steerMouse;mouse=pointer.mouse;}
  if(drill){startLesson();return}
@@ -7798,6 +7923,7 @@ function pcTrack(){
 function pcPoem(d){
  if(d.phase==='pause')return '风还在，雪线还没走完。';
  const p=d.p;
+ if(d.win&&p.markSeen>=whaleMarks.length)return '鲸记得你，你也记得鲸。';
  if(d.win&&p.orbits>=arcs.length&&arcs.length)return '你把整条星轨，都摘进了极光。';
  if(d.win&&p.auroras>0)return '心流开路，雪线尽头是海。';
  if(d.win)return '穿过'+zones[zone(p.s)]+'，抵达极光之海。';
@@ -7905,6 +8031,7 @@ function paintPostcard(){
  g.fillStyle='rgba(207,236,250,.84)';g.font='600 18px "PingFang SC","Microsoft YaHei",sans-serif';
  const bits=[];if(phase==='pause')bits.push('已滑 '+pcDist(p.s));else{if(p.time)bits.push('用时 '+timeStr(p.time));bits.push('旗门 '+p.hits+'/40','心流 '+p.auroras+' 次');}
  if(p.bankN)bits.push('兑现 '+p.bankN+' 次');
+ if(p.markSeen)bits.push('鲸歌相遇 '+p.markSeen+'/'+whaleMarks.length);
  bits.push('极速 '+Math.round(p.fastest*3.6)+' km/h');if(p.crashes)bits.push('碰撞 '+p.crashes+' 次');
  g.fillText(bits.join('　·　'),32,H-36);
  // 右下得分
@@ -7958,6 +8085,7 @@ function showPostcard(data){
    if(!paintPostcard())return;
    const sh=$('pcShare');
    if(sh)sh.hidden=!(typeof navigator.canShare==='function'&&(()=>{try{return navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]})}catch(err){return false}})());
+   const ls=$('leapSave');if(ls)ls.hidden=!(data&&data.win&&lastLeapShot);
  }catch(err){}
 }
 function displayModal(end,win=false,rec=''){
@@ -7966,7 +8094,7 @@ function displayModal(end,win=false,rec=''){
  showPostcard({win:!!win,end:!!end,phase:end?'finish':'pause',p:Object.assign({},P),mode});
  write('eyebrow','SNOWLINE　/　'+['星海之旅','追时挑战','雪崩绝境','自由漫游'][mode]+(end&&win?'　/　'+(P.hits===40&&P.airs===airCount()?'全门全环':P.hits+P.airs>=50?'金牌':P.hits+P.airs>=36?'银牌':'完赛')+(P.bankN?' · 兑现 '+P.bankN+' 次':''):''));
  write('result',!end?'旅程暂停':!win?(mode===2?'被雪崩追上':'时间耗尽'):mode===2?'成功突围':'抵达极光湾');
- const data=[['滑行时间',timeStr(P.time)],['总得分',num(P.score)],['旗门 · 精准 '+P.perfect,P.hits+' / 40'],['空中门 · 支线 '+P.bonusRings,P.airs+' / '+airCount()],['鲸流飞行',P.wakeSec.toFixed(1)+' 秒'],['精准着陆',P.safe+' / 3'],['惊险擦过',P.near+' 次'],['心流爆发',P.auroras+' 次'],['雪崩冲浪',mode===1||mode===3?'—':P.surfs+' / 3'],['极速',Math.round(P.fastest*3.6)+' km/h'],['星轨 · 摘星 '+P.crystals,P.orbits+' / '+arcs.length],['碰撞',P.crashes+' 次']];
+ const data=[['滑行时间',timeStr(P.time)],['总得分',num(P.score)],['旗门 · 精准 '+P.perfect,P.hits+' / 40'],['空中门 · 支线 '+P.bonusRings,P.airs+' / '+airCount()],['鲸流飞行',P.wakeSec.toFixed(1)+' 秒'],['精准着陆',P.safe+' / 3'],['惊险擦过',P.near+' 次'],['心流爆发',P.auroras+' 次'],['鲸歌相遇',(P.markSeen||0)+' / '+whaleMarks.length],['雪崩冲浪',mode===1||mode===3?'—':P.surfs+' / 3'],['极速',Math.round(P.fastest*3.6)+' km/h'],['星轨 · 摘星 '+P.crystals,P.orbits+' / '+arcs.length],['碰撞',P.crashes+' 次']];
  if(P.bankN)data.push(['兑现奖池',P.bankN+' 次 · '+num(P.bankSum)+' 分']);
  $('stats').innerHTML=data.map(([a,b])=>'<div><label>'+a+'</label><b>'+b+'</b></div>').join('');
  const help=assisted?(coarse?'按住左右滑动，飞行时自动控高，金环变绿就松手。':'地面 ↑ 加速，↓ 刹车，← → 转向。飞行会自动控高，朝金环转向，环变绿就松开。↓ 减速，Q 侧滚。空格冲刺，V 视角，B 影子。'):coarse?'按住滑动转向，长按起跳松开。翼装时上滑俯冲、下滑抬升，点侧滚换线。':'← → 转向，↑ 加速，↓ 刹车。E 蓄跳，Q 转体，Shift 抓板。翼装时 ↑ 俯冲，↓ 抬升，方向 + Q 侧滚。空格冲刺，F 心流，V 视角，C 回望，B 个人影子。';
@@ -7980,7 +8108,7 @@ function pause(){
  else if(state==='pause'){change('active');for(const k of heldMoves)keys.add(k);keyboardDrive=[...heldMoves].some(movementKey);audio()}
 }
 function finish(win){
- if(state!=='active')return;
+ if(state!=='active'||leap)return;
  captureEcho(P);
  let pb=best(),rec='';
  if(win){
@@ -7991,9 +8119,64 @@ function finish(win){
  }
  pb.distance=max(P.s,pb.distance||0);
  try{localStorage.setItem(storage+profileId(),JSON.stringify(pb))}catch{rec+=(rec?'　':'')+'本地存储不可用，仅本次保留影子'}
+ // 赢：先播终局鲸跃定格（约 3.5 秒），再弹结算面板；输或练习照旧立刻结算。
+ if(win&&!drill&&!leap){startLeap(rec);return}
  change('done');displayModal(true,win,rec);
  for(let j=0;j<4;j++)tone((win?[523,659,784,1047]:[330,293,246,196])[j],.47,.21,win?791:153,j*.116);
 }
+// 终局鲸跃定格：雪线尽头，一头鲸从海面跃起，慢镜 →（抬到弧顶）定格 → 落水爆白闪 → 结算。
+// 关键时间点（秒，按真实时间）：起跳 0 → 弧顶 peak → 定格冻住 → 自由落体收尾 → 结算。
+const LEAP={launch:.42,peak:.62,freeze:1.2,release:2.05,total:3.6};
+function startLeap(rec){
+ lastWin=true;lastRec=rec;
+ const s=P.s,bx=X(s),by=Y(s),bz=-s;
+ leap={t:0,whale:LEAP,shot:false,explode:false,baseX:bx,baseY:by,baseZ:bz};
+ P.speed=0;P.vx=0;P.lean=0;P.shock=0;P.shadow=0;P.guide=0;P.msg=0;P.bannerT=0;P.tip='';
+ // 音效爆点：低鼓 + 合唱层拉满 + 鲸鸣 + 上行和声
+ if(ac&&sound){
+   const t0=ac.currentTime;
+   if(drumGain){drumGain.gain.cancelScheduledValues(t0);drumGain.gain.setValueAtTime(.95,t0);drumGain.gain.setTargetAtTime(0,t0+3.2,1.1)}
+   if(choirGain){choirGain.gain.cancelScheduledValues(t0);choirGain.gain.setValueAtTime(1,t0);choirGain.gain.setTargetAtTime(0,t0+3.0,1.15)}
+   callWhale(1.24,0,.9);callWhale(.62,0,.55);
+   for(let j=0;j<5;j++)tone([392,523.25,659.25,783.99,1046.5][j],.6,.14,1046.5,.06*j,'sine');
+ }
+}
+// 鲸跃的运动学（按真实时间 t 直接算，不依赖 sim 时间）：
+// 0 → launch：从水里垂直冲出；launch → peak：抬升；peak → release：定格（停在高点，微微上浮）；release 之后：自由落体落回海面。
+// 返回世界坐标 x,y,z 与俯仰角 pitch（模型本地 +x 是头，pitch>0 头朝上）。
+function leapWhalePos(t){
+ const w=leap.whale,bx=leap.baseX,by=leap.baseY,bz=leap.baseZ;
+ const A=50, z0=bz-58;                      // 跃点固定在雪线尽头前方 58m 的海面
+ const hold=w.release-w.peak;
+ let u=0,h=0;
+ if(t<=w.peak){const q=clamp(t/w.peak,0,1);u=q;h=A*Math.pow(Math.sin(q*PI*.5),1.6);}       // 加速上升
+ else if(t<=w.release){const q=(t-w.peak)/hold;u=1+.02*q;h=A+2.2*q-1.6*ease(.55,1,q);}         // 定格：先上浮，末尾微微落一点
+ else{const g=clamp((t-w.release)/(w.total-w.release),0,1);u=1+.02*(1-g);h=(A+.6)*(1-Math.pow(g,2));} // 自由落体
+ // 抬头角：出水时 55°，弧顶放平，落水前低头
+ const pitch=t<=w.peak?mix(1.0,.06,clamp(t/w.peak,0,1)):t<=w.release?mix(.06,-.02,(t-w.peak)/hold):mix(-.02,-.9,(t-w.release)/(w.total-w.release));
+ return {x:bx+1.2,y:by+h,z:z0-4*clamp(u,0,1.02),pitch,u};
+}
+function leapTick(dt){
+ if(!leap)return;
+ leap.t+=dt;const w=leap.whale,t=leap.t;
+ // 定格帧：t 落在 [freeze,release) 区间里抓一帧
+ if(!leap.shot&&t>=w.freeze){
+   leap.shot=true;jumpShotPending=true; // 由 frame() 在 paint 之后同步抓帧（paint 前抓会拿到清空的缓冲）
+ }
+ // 落水：溅起大量雪雾（复用 powder 粒子）+ 白闪
+ if(!leap.explode&&t>=w.release-.04){
+   leap.explode=true;whaleFlash.value=1;
+   powder(60,0,1.9);powder(40,1,1.6);powder(40,-1,1.6);
+ }
+ if(leap.explode)whaleFlash.value=Math.max(0,1-(t-w.release)*.85);
+ if(t>=w.total){
+   const rec=lastRec;leap=null;lastWin=null;whaleFlash.value=0;
+   for(const m of shoal)m.visible=false;
+   state==='active'&&(change('done'),displayModal(true,true,rec));
+   for(let j=0;j<4;j++)tone([523,659,784,1047][j],.47,.21,791,j*.116);
+ }
+}
+
 function recharge(n){
  const prev=P.charge;P.charge=min(100,prev+n);
  if(prev<100&&P.charge===100&&!P.shine&&!(assisted&&P.flight))instruct(coarse?'能量已满 · 点冲刺':'能量已满 · 空格或右键冲刺',2);
@@ -8215,6 +8398,7 @@ function step(dt){
 }
 function hud(){
  const p=P,speed=Math.round(p.speed*3.6);
+ // （鲸歌导航的左右提示并入 whaleNavTick，这里不再另起一套计时）
  moveHud(p);bankHud(p);
  write('speed',speed);write('stars',p.stars+' / 4');write('passed',p.hits+' / 40');write('points',num(p.score));
  write('mult',p.combo>1?p.combo+' 连击':'');write('factor',p.combo>=4?'×'+comboFactor(p.combo+1):'');
@@ -8258,25 +8442,65 @@ function paint(t,dt){
  poseRider(t,p,home,home||follow);echoTick(p,home,glance);
  clearance.value=follow&&!home?cam.position.distanceTo(fox.position)+.56:0;
  const target=(home?67:p.flight?(follow?67:71)+p.speed*.2+boost*4:follow?57+v*11+boost*3:64+v*15+boost*4+(p.flying?q*5:0))+max(0,1.26-aspect)*16;
- cam.fov=home?target:mix(cam.fov,target,1-exp(-dt*5));cam.updateProjectionMatrix();cam.updateMatrixWorld();drawSight(p,glance);
- clockU.value=t;scenery(s,t);visit(s,t,home);spectacle(s,t);skyRide(p,t,home,glance);renderStars(p,t);streamWake(p,glance);
+ cam.fov=home?target:mix(cam.fov,target,1-exp(-dt*5));
+ // 终局鲸跃：镜头从骑手身后拉远、抬高，望向海面上空；定格时相机不动，落水后侧移一格避开正中。
+ // 落水后的结算帧由 done 态冻结，所以结束前把机位放到侧后方（x 偏左、z 稍前），不以雪道正中的树为背景。
+ if(leap){
+   const t=leap.t,w=leap.whale;
+   const lk=ease(0,w.peak,t),drop=ease(w.release,w.total,t);
+   const bx=leap.baseX,by=leap.baseY,bz=leap.baseZ;
+   const tx=bx-6.5,ty=by+10.4,tz=bz+28;        // 侧后机位：偏左、抬高，离骑手 28m
+   const sx=bx-20,sz=bz-2,sy=by+15;            // 落水时拉到左后上方（高于树梢，避开雪道里的旗门）
+   const k=clamp(lk,0,1);
+   const px=mix(mix(cam.position.x,tx,k),sx,drop),py=mix(mix(cam.position.y,ty,k),sy,drop),pz=mix(mix(cam.position.z,tz,k),sz,drop);
+   cam.position.set(px,py,pz);
+   const up=clamp(t/w.peak,0,1);
+   const lookY=by+5+6*(1-up)+15*up-4*drop;
+   cam.lookAt(bx+2-7*drop,lookY,bz-56);
+   cam.fov=mix(target,58,k);
+ }
+ cam.updateProjectionMatrix();cam.updateMatrixWorld();drawSight(p,glance);
+ clockU.value=t;whaleMarkTick(t);scenery(s,t);visit(s,t,home);spectacle(s,t);skyRide(p,t,home,glance);renderStars(p,t);streamWake(p,glance);
  if(glance)for(const {lo,hi,group} of chunks)group.visible=lo<s+10&&hi>s-174;
+ if(leap){
+   const pw=leapWhalePos(leap.t),m=shoal[0];
+   const show=leap.t<=leap.whale.release+.12;
+   m.visible=show;m.scale.setScalar(1.5);
+   m.position.set(pw.x,pw.y,pw.z);
+   m.rotation.set(pw.pitch,.0,0);
+   // 落水后两头小鲸绕着落点翻浪
+   for(let j=1;j<3;j++){const mm=shoal[j];mm.visible=leap.explode&&leap.t<leap.whale.release+1.1;const sg=j===1?-1:1;const k=clamp((leap.t-leap.whale.release)/1.1,0,1);mm.scale.setScalar(.5);mm.position.set(pw.x+sg*(14+10*k),leap.baseY+2.4+2*Math.sin(k*PI),leap.baseZ-30-8*k);mm.rotation.set(.14,sg*.5,.35*sg,'YXZ')}
+ }
  renderer.clear();sky();renderer.render(scene,cam);
  if(!home&&!glance)drawGear(lean,v,t,q,aspect,max(boost,p.wind*.48),follow);
  if(run){$('hurt').style.opacity=p.shock*.8;$('flame').style.opacity=boost*.86}
 }
-let accumulator=0;
+let accumulator=0,tickRate=1,leapProgress=null;
+// 终局鲸跃的慢镜曲线：起跳 1→0.28，定格 0（画面冻结），再放回原速
+const slotEase=(a,b,x)=>1-Math.pow(1-clamp((x-a)/(b-a)),3);
+function leapCurve(x){
+ if(!leap)return 1;
+ const t=leap.t,w=leap.whale;
+ if(t<w.peak)return mix(1,.32,slotEase(0,w.peak*.55,t)); // 出水慢镜
+ if(t<w.release)return 0;                                // 定格：时间停住
+ return mix(.55,1,slotEase(w.release,w.total,t));         // 落水后渐回原速
+}
 function frame(now){
  const ms=now-old||16;old=now;const dt=clamp(ms*.001,0,.085);
  if(state==='active'||state==='home'){
-   anim+=dt;
+   lastDt=dt;
+   tickRate=state==='active'?leapCurve(leap?leap.t:0):1;
+   anim+=dt*(state==='active'?tickRate:1);
    if(state==='active'){
-     accumulator+=dt;
+     const sim=dt*(leap?leapCurve(leap.t):1);
+     accumulator+=sim;
      while(accumulator>=1/120&&state==='active'){step(1/120);captureEcho(P);accumulator-=1/120}
-     updateSpray(dt);
+     updateSpray(dt*tickRate);
+     whaleNavTick(dt);leapTick(dt);
      if((uiCounter++&1)===0){hud();soundTick()}
    }
    paint(anim,dt);if(shotQueued)saveShot();
+   if(jumpShotPending){jumpShotPending=false;try{lastLeapShot=canvas.toDataURL('image/png');if(leap)leap.shot=true}catch(err){lastLeapShot=null;if(leap)leap.shot=true}}
    if(ms<400){
      ema=mix(ema,min(ms,55),.057);tune+=dt;
      if(ema<17.7)clean+=dt;else clean=0;
@@ -8299,12 +8523,14 @@ function bind(){
  $('photoBtn').onclick=()=>{togglePhoto();$('photoBtn').blur()};
  $('photoShot').onclick=snap;$('photoExit').onclick=()=>{if(photo)togglePhoto()};
  $('resume').onclick=()=>state==='pause'?pause():begin();$('back').onclick=home;
+ $('leapSave').onclick=()=>{saveLeapShot();$('leapSave').blur()};
  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await scr.requestFullscreen()}catch{}};
  if(!scr.requestFullscreen)$('full').hidden=true;
  addEventListener('keydown',e=>{
    const k=e.code;
    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k))e.preventDefault();
    if(e.repeat)return;
+   if(leap&&(k==='Enter'||k==='Space')){leap.t=max(leap.t,leap.whale.release-.06);return}
    if(state==='active'&&k==='KeyE'){compress();return}
    if(!drill&&state==='active'&&k==='KeyQ'){if(P.flight)startRoll();else trick('spin');return}
    if(k==='KeyV'&&(state==='home'||state==='active')){setView(!follow);return}
