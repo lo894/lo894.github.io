@@ -17,8 +17,10 @@
    v14：新增「全屏飘花背景」（#aqPetalLayer，PC 24 瓣 / 手机 12 瓣，
         开场铺一次后纯 CSS 无限循环）。HTML 多了一个节点、CSS/JS 都变了。
         同时修掉留言板「云端已删、本机缓存仍显示幽灵留言」的 bug：
-        pull 成功后改为以云端为准重建列表（reconcile），并兜底清理测试残留。 */
-var CACHE = 'lxy-site-v14';
+        pull 成功后改为以云端为准重建列表（reconcile），并兜底清理测试残留。
+   v15：奖项板块新增 RST 先进机器人及仿真技术大赛 国赛三等奖 / 湖南赛区一等奖
+        两张证书特写 + 详情 + 经历时间轴条目（index.html 结构变了，升版本号）。 */
+var CACHE = 'lxy-site-v15';
 var SHELL = [
   './',
   './index.html',
