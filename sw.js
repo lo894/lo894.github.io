@@ -22,8 +22,9 @@
         两张证书特写 + 详情 + 经历时间轴条目（index.html 结构变了，升版本号）。
    v18：作品区恢复「粒子星球」「坦克大战」两个可点链接（指向 games/ 子站）。
    v19：飞机大战也收进 games/airplane/，作品区三张游戏卡统一指向站内子站。
-   v20：评审第二轮：板块标题语义化 h2 / JSON-LD Person / 作品卡技术细节 / GitHub 入口 / manifest 去竖屏锁。 */
-var CACHE = 'lxy-site-v20';
+   v20：评审第二轮：板块标题语义化 h2 / JSON-LD Person / 作品卡技术细节 / GitHub 入口 / manifest 去竖屏锁。
+   v21：评审第三轮：30 张静态 <img> 全部补 width/height（防 CLS）；6 张证书大图加 WebP 源（<picture> + jpg 回退）。 */
+var CACHE = 'lxy-site-v21';
 var SHELL = [
   './',
   './index.html',
