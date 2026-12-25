@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>坦克大作战 · 钢铁战场</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2720%27 fill=%27%23111%27/%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2726%27 fill=%27%23ffaa00%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ========== 主页 ========== -->
+    <section id="home-screen" class="screen">
+      <div class="home-card">
+        <div class="badge">⚔ 钢铁战场 · 网页版</div>
+        <h1 class="logo">坦克大作战</h1>
+        <p class="tagline">霓虹小镇的青春防御战 · 守护鹰巢 · 击退钢铁军团</p>
+
+        <div class="story-box">
+          <strong>🚜 背景故事</strong>
+          <p>在未来都市「霓虹镇」，能量鹰巢是整座城市的动力核心。一支来历不明的钢铁军团正从四面八方袭来。你——少年机师阿战——驾驶最新型「锐牙号」坦克，必须守住基地，把敌人全部打回去！</p>
+        </div>
+
+        <div class="mode-grid">
+          <button id="mode-campaign" class="mode-card campaign">
+            <span class="icon">🚀</span>
+            <span class="title">战役模式</span>
+            <span class="desc">7 大主题关卡 + 剧情推进</span>
+          </button>
+          <button id="mode-survival" class="mode-card survival">
+            <span class="icon">🌊</span>
+            <span class="title">无尽生存</span>
+            <span class="desc">一波接一波，挑战最高分</span>
+          </button>
+          <button id="mode-time" class="mode-card time">
+            <span class="icon">⏱</span>
+            <span class="title">极速挑战</span>
+            <span class="desc">连闯 7 关，刷新最快记录</span>
+          </button>
+          <button id="mode-boss" class="mode-card boss">
+            <span class="icon">🐉</span>
+            <span class="title">Boss 挑战</span>
+            <span class="desc">单挑钢铁巨兽 · 多炮塔</span>
+          </button>
+        </div>
+
+        <div class="settings">
+          <label class="toggle">
+            <input type="checkbox" id="sound-toggle" checked />
+            <span>🔊 音效</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="vib-toggle" checked />
+            <span>📳 震动</span>
+          </label>
+        </div>
+
+        <div class="controls-hint">
+          <b>移动</b> WASD / 方向键 &nbsp;·&nbsp; <b>开火</b> 空格 / J &nbsp;·&nbsp; <b>子弹时间</b> L / Shift &nbsp;·&nbsp; <b>暂停</b> P / Esc &nbsp;·&nbsp; <b>重开</b> R
+          <br /><small>手机：左下方向键 + 右下 🔥开火 + ⏳子弹时间</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 游戏页 ========== -->
+    <section id="game-screen" class="screen hidden">
+      <header id="hud">
+        <div class="hud-item"><span class="hud-label">关卡</span><span id="hud-level">1</span></div>
+        <div class="hud-item"><span class="hud-label">剩余/波次</span><span id="hud-enemies">0</span></div>
+        <div class="hud-item"><span class="hud-label">生命</span><span id="hud-lives">3</span></div>
+        <div class="hud-item score"><span class="hud-label">分数</span><span id="hud-score">0</span></div>
+        <div class="hud-item"><span class="hud-label">护盾</span><span id="hud-shield">无</span></div>
+        <div class="hud-item bt"><span class="hud-label">子弹时间</span><span id="hud-bt">⏳ 就绪</span></div>
+        <div class="hud-item combo" id="hud-combo-wrap"><span id="hud-combo"></span></div>
+        <div class="hud-item time"><span class="hud-label">时间/歼敌</span><span id="hud-time">--</span></div>
+        <div class="hud-actions">
+          <button id="pause-btn" class="icon-btn" title="暂停 (P / Esc)">⏸ 暂停</button>
+          <button id="home-btn" class="icon-btn" title="返回主页">🏠 主页</button>
+        </div>
+      </header>
+
+      <div id="stage">
+        <canvas id="game" width="624" height="624"></canvas>
+
+        <div id="overlay" class="overlay hidden">
+          <div class="panel">
+            <h2 id="ov-title">坦克大作战</h2>
+            <p id="ov-desc"></p>
+            <div id="ov-buttons"></div>
+          </div>
+        </div>
+
+        <div id="touch-controls">
+          <div id="dpad">
+            <button id="btn-up" data-key="ArrowUp" aria-label="上">▲</button>
+            <button id="btn-left" data-key="ArrowLeft" aria-label="左">◀</button>
+            <button id="btn-down" data-key="ArrowDown" aria-label="下">▼</button>
+            <button id="btn-right" data-key="ArrowRight" aria-label="右">▶</button>
+          </div>
+          <div class="touch-right">
+            <button id="btn-bt" data-key="bt" aria-label="子弹时间">⏳</button>
+            <button id="fire-btn" data-key="Space" aria-label="开火">🔥</button>
+          </div>
+        </div>
+      </div>
+
+      <footer id="mode-hint">战役模式：消灭本关所有敌人，保护鹰巢不被摧毁。</footer>
+    </section>
+  </div>
+
+  <script src="maps.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
