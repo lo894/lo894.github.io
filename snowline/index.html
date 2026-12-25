@@ -180,7 +180,8 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 @media(max-height:520px) and (orientation:landscape){#hud .line{width:26vw}#hud #stormBar{font-size:.82em}#toast{top:25%}#hud #trick.landed{top:34%}}
 
 
-#aurora{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 44%,#18fbc61a 66%,#42ffe177 90%,#9374ffab),linear-gradient(140deg,#c86eff4d,transparent 22%,transparent 78%,#a0eeff51);mix-blend-mode:screen}
+#aurora{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 44%,#18fbc61a 66%,#42ffe177 90%,#9374ffab),linear-gradient(140deg,#c86eff4d,transparent 22%,transparent 78%,#a0eeff51);mix-blend-mode:screen;transition:opacity .55s ease}
+#tone{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;transition:opacity .65s ease;background:radial-gradient(ellipse at 50% 46%,transparent 40%,#7dfbff26 68%,#8a6dff52 94%),linear-gradient(118deg,#b06bff42,transparent 24%,transparent 76%,#7dffd73d)}
 #home h1 span{color:#ffda88}
 #home .kicker{color:#ffecb3}#start{background:linear-gradient(110deg,#fff0b4,#ffb850);box-shadow:0 6px 26px #502b1b44;color:#1b2337}
 #hud #awaken{z-index:2;display:flex;align-items:center;justify-content:space-between;position:absolute;left:var(--edge);bottom:calc(var(--edge) + 5.6em);font-size:1em;pointer-events:auto;padding:.58em 1em;background:#0f223dda;border:1px solid #c6f7ff47;border-radius:.89em;overflow:hidden;width:15em;letter-spacing:.035em;color:#bffdf2}
@@ -269,6 +270,8 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 #photoBar button.glass{background:#ffffff1a;color:#eafcff;border:1px solid #ffffff3d}
 #photoBar button.glass:hover{background:#ffffff30}
 @media(max-width:520px){#photoBar{font-size:12.5px;gap:6px;bottom:14px;padding:6px 8px 6px 13px}#photoBar button{padding:7px 11px;font-size:12.5px}}
+/* 配乐按钮：窄屏收进顶栏会挤到计时块，手机上隐藏（N 键与静音键仍可用） */
+@media(max-width:560px){#bgm{display:none}}
 </style>
 </head>
 <body>
@@ -286,7 +289,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 </svg>
 <main id="screen" data-state="loading">
 <canvas id="view"></canvas>
-<div id="aurora"></div><div id="haze"></div><div id="flame"></div><div id="hurt"></div>
+<div id="aurora"></div><div id="tone"></div><div id="haze"></div><div id="flame"></div><div id="hurt"></div>
 <header>
  <div class="brand"><svg><use href="#mount"/></svg> SNOWLINE</div>
  <nav>
@@ -295,6 +298,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  <button class="icon riding" id="restart" aria-label="重新开始 R" title="重新开始 R"><svg><use href="#again"/></svg></button>
  <button class="icon riding" id="hold" aria-label="暂停 Esc" title="暂停 Esc"><svg><use href="#pause"/></svg></button>
  <button class="icon" id="photoBtn" aria-label="照片模式 H" title="照片模式 H"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13.4" r="3.3"/></svg></button>
+ <button class="icon" id="bgm" aria-label="配乐 N" title="配乐 N"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
  <button class="icon" id="mute" aria-label="声音 M" title="声音 M"><svg><use href="#sound"/></svg></button>
  <button class="icon" id="full" aria-label="全屏 G" title="全屏 G"><svg><use href="#wide"/></svg></button>
  </nav>
@@ -7531,6 +7535,7 @@ function coachHud(p,h){
 const scr=$('screen'),canvas=$('view'),coarse=matchMedia('(pointer:coarse)').matches;
 let state='loading',mode=0,P,keys=new Set(),mouse=0,steerMouse=false,pushing=false,touchId=null,touchBrake=false;
 let anim=0,old=0,uiCounter=0,sound=true,ac,master,wind,noise,filter,edgeSound,edgeFilter;
+let bgm=true,bgmBus,padGroup,choirGroup,choirFilter,choirGain,drumGain,bgmLast=0,stepIdx=0,lastDrum=0,lastThump=0,lastChord=0,bgmLevel=0,bgmChorus=0;
 let aspect=1,scale=1,cap=1,ema=16.67,tune=0,clean=0;
 const storage='snowline-glide-1-';
 const movementKey=k=>/^Arrow(Up|Down|Left|Right)$|^Key[WASD]$/.test(k);
@@ -7560,7 +7565,8 @@ function audio(){
   wind=ac.createGain();wind.gain.value=0;filter=ac.createBiquadFilter();filter.type='lowpass';filter.Q.value=.33;
   noise.connect(filter).connect(wind).connect(master);
   edgeSound=ac.createGain();edgeSound.gain.value=0;edgeFilter=ac.createBiquadFilter();edgeFilter.type='bandpass';edgeFilter.frequency.value=2100;
-  noise.connect(edgeFilter).connect(edgeSound).connect(master);stormAudio();noise.start();
+  noise.connect(edgeFilter).connect(edgeSound).connect(master);
+  bgmAudio();stormAudio();noise.start();
  }catch{}
 }
 function soundTick(){
@@ -7568,9 +7574,87 @@ function soundTick(){
  const t=ac.currentTime,k=P.speed/37,on=state==='active';
  wind.gain.setTargetAtTime(on?(.22+k*.79)*(P.flare>0?.45:P.flight?.58+.22*P.wind:P.flying?.35:.86):0,t,.1);filter.frequency.setTargetAtTime(240+1950*k*k+P.wind*670+48*sin(anim*4),t,.16);
  edgeSound.gain.setTargetAtTime(on?min(.95,(abs(P.vx)*.037+P.brake*.45)*(P.air?0:1)+P.shock*.8):0,t,.04);
- stormSound(t,on);
+ stormSound(t,on);bgmTick(t,on);
  noise.playbackRate.setTargetAtTime(.76+.55*k,t,.21);
 }
+// 动态配乐：全部用 WebAudio 实时合成（五声音阶铺底 + 心流合唱层 + 雪崩脉冲），无外部音频文件。
+const BGM_ROOT=[220,246.94,261.63,293.66,329.63];      // A B C D E 的大调五声，循环取音
+const BGM_PROG=[[220,329.63,369.99],[196,293.66,329.63]]; // Am → G 交替的两组和声
+const BGM_PATTERN=[0,2,4,1,3,2,4,0];                    // 八个音一步的琶音落点（1/8 拍的序号）
+function bgmAudio(){
+ if(bgmBus)return;
+ bgmBus=ac.createGain();bgmBus.gain.value=0;bgmBus.connect(master);
+ padGroup=ac.createGain();padGroup.gain.value=0;padGroup.connect(bgmBus);
+ choirFilter=ac.createBiquadFilter();choirFilter.type='lowpass';choirFilter.frequency.value=900;choirFilter.Q.value=.7;
+ choirGain=ac.createGain();choirGain.gain.value=0;choirGain.connect(choirFilter).connect(bgmBus);
+ for(const [i,root] of BGM_PROG[0].entries()){
+   const o=ac.createOscillator(),g=ac.createGain();
+   o.type='triangle';o.frequency.value=root;g.gain.value=.055;
+   o.connect(g).connect(padGroup);o.start();
+   const h=ac.createOscillator(),hg=ac.createGain();
+   h.type='sine';h.frequency.value=root*2;hg.gain.value=.022;
+   h.connect(hg).connect(padGroup);h.start();
+ }
+ // 合唱层：三把微微走音的锯齿波，过一道低通，听起来像远处的人声
+ for(const f of [220,277.18,329.63]){
+   const o=ac.createOscillator(),g=ac.createGain();
+   o.type='sawtooth';o.frequency.value=f*(1+(Math.random()-.5)*.004);g.gain.value=.05;
+   o.connect(g).connect(choirGain);o.start();
+ }
+ drumGain=ac.createGain();drumGain.gain.value=0;drumGain.connect(bgmBus);
+}
+function bgmTick(t,on){
+ if(!bgmBus)return;
+ const k=state==='active'?clamp(P.speed/38,0,1.4):0;
+ // 总线音量：进游戏淡入，暂停/首页淡到很轻，静音或关掉配乐直接归零
+ const want=!sound||!bgm?0:on?.62:state==='home'?.16:state==='pause'?.22:0;
+ bgmBus.gain.setTargetAtTime(want,t,.18);
+ padGroup.gain.setTargetAtTime(on?.55+.45*k:.5,t,.25);
+ // 心流/星轨：合唱层与滤波一起打开，顺便给画面加一层冷色调
+ const chorus=on?clamp((P.flare>0?1:P.shine>0?.75:P.starTrail>0?.5:0)+k*.22,0,1):0;
+ if(Math.abs(chorus-bgmChorus)>.02)bgmChorus=chorus;
+ choirGain.gain.setTargetAtTime(on?chorus*.85:0,t,.28);
+ choirFilter.frequency.setTargetAtTime(700+2200*bgmChorus+500*k,t,.3);
+ $('tone').style.opacity=on?clamp(bgmChorus*.55+P.shock*.4,0,1):0;
+ // 雪崩：脉冲低鼓，越近越急
+ const storm=on&&P.stormLive&&mode===2;
+ drumGain.gain.setTargetAtTime(storm?clamp(.18+.55*(1-clamp(P.distance/90,0,1)),0,1):0,t,.12);
+ if(!on)return;
+ // 每 1/8 拍推进一步
+ const beat=60/72,bgmNow=t%beat;
+ if(bgmNow<bgmLast){stepIdx=(stepIdx+1)&7;bgmStep(t,storm)}
+ bgmLast=bgmNow;
+ // 雪崩时叠加不规则的低频撞击（约每 0.28 秒一次，随机微移）
+ if(storm&&t-lastThump>.26+Math.random()*.08){lastThump=t;bgmThump(t)}
+}
+function bgmStep(t,storm){
+ const step=stepIdx,pat=BGM_PATTERN[step];
+ const base=t;
+ const f=BGM_ROOT[(pat+(storm?2:0))%5]*(step%4===3?2:1);
+ const g=ac.createGain(),o=ac.createOscillator();
+ o.type='triangle';o.frequency.setValueAtTime(f,t);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(storm?.085:.14,t+.02);
+ g.gain.exponentialRampToValueAtTime(.0001,t+.5);
+ o.connect(g);g.connect(padGroup);o.start(t);o.stop(t+.56);
+}
+function bgmThump(t){
+ const o=ac.createOscillator(),g=ac.createGain();
+ o.type='sine';o.frequency.setValueAtTime(70,t);
+ o.frequency.exponentialRampToValueAtTime(36,t+.22);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.012);
+ g.gain.exponentialRampToValueAtTime(.0001,t+.3);
+ o.connect(g);g.connect(drumGain);o.start(t);o.stop(t+.34);
+ lastDrum=t;
+}
+function toggleBgm(){
+ bgm=!bgm;
+ if(!ac)audio();
+ $('bgm').style.opacity=bgm?'1':.42;
+ $('bgm').setAttribute('aria-pressed',String(bgm));
+ if(bgmBus)bgmBus.gain.setTargetAtTime(bgm&&sound?.62:0,ac?ac.currentTime:0,.1);
+ if(bgm&&ac)bgmChorus=0;
+}
+
 function tone(f,d=.11,l=.24,end=f*1.3,delay=0,shape='sine'){
  if(!ac||!master||!sound)return;
  const t=ac.currentTime+delay,o=ac.createOscillator(),a=ac.createGain();o.type=shape;
@@ -7594,7 +7678,7 @@ function callWhale(shift=1){
    o.connect(a).connect(master);o.start(u);o.stop(u+2.82);
  }
 }
-function silence(){sound=!sound;audio();if(master)master.gain.setTargetAtTime(sound?.53:0,ac.currentTime,.03);
+function silence(){sound=!sound;audio();if(master)master.gain.setTargetAtTime(sound?.53:0,ac.currentTime,.03);if(bgmBus)bgmBus.gain.setTargetAtTime(sound&&bgm?.62:0,ac.currentTime,.1);
  $('mute').innerHTML='<svg><use href="#'+(sound?'sound':'silent')+'"/></svg>';$('mute').setAttribute('aria-label',sound?'静音 M':'开启声音 M')}
 // 照片模式：隐藏全部界面层，只留 3D 画面；P 把当前帧存成 PNG。
 function togglePhoto(){
@@ -7992,6 +8076,7 @@ function bind(){
  $('pov').onclick=()=>{setView(!follow);$('pov').blur()};setView(false);
  $('escape').onclick=()=>choose(2);$('start').onclick=begin;$('race').onclick=()=>choose(0);$('trial').onclick=()=>choose(1);$('free').onclick=()=>choose(3);
  $('restart').onclick=begin;$('hold').onclick=pause;$('mute').onclick=silence;
+ $('bgm').onclick=()=>{toggleBgm();$('bgm').blur()};
  $('photoBtn').onclick=()=>{togglePhoto();$('photoBtn').blur()};
  $('photoShot').onclick=snap;$('photoExit').onclick=()=>{if(photo)togglePhoto()};
  $('resume').onclick=()=>state==='pause'?pause():begin();$('back').onclick=home;
@@ -8011,6 +8096,7 @@ function bind(){
    if(k==='KeyF'&&!drill)awaken();
    if(k==='KeyG')$('full').click();
    if(k==='KeyM')silence();
+   if(k==='KeyN')toggleBgm();
    if(k==='KeyB'&&!drill)toggleGhost();
    if(k==='KeyH'&&state==='active'){togglePhoto();return}
    if(k==='KeyP'&&photo&&state==='active'){snap();return}
