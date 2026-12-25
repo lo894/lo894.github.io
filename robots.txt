@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://lo894.github.io/sitemap.xml
