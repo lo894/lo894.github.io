@@ -248,6 +248,27 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 .preset #explain{text-shadow:0 1px 4px #021627,0 0 8px #021d3d}
 @media(max-width:760px) and (orientation:portrait){#home{top:39%}#lessonLine{top:16%}#screen[data-drill=yes] #toast{top:24%}}
 
+/* ==== v2 · 兑现门 / 自由漫游 / 照片模式 ==== */
+#pot{display:block;margin-top:.42em;font:700 .8em Arial,"Microsoft YaHei";letter-spacing:.02em;color:#ffe2a1;white-space:nowrap}
+#pot:empty{display:none}
+#pot.hot{color:#ffd15c}
+#modes{flex-wrap:nowrap}
+#modes button{white-space:nowrap}
+@media(max-width:420px){#modes{gap:2px;padding:3px}#modes button{padding:.6em .44em;font-size:.84em}}
+#screen[data-mode="3"] #free{color:#052a24;background:#9fffe0}
+#screen[data-mode="3"] #start{background:linear-gradient(105deg,#e6fff5,#7cf0cb);box-shadow:0 4px 23px #22c79b40}
+#screen[data-mode="3"] .kicker{color:#9bffe0}
+#screen:not([data-state=active]) #photoBtn{display:none}
+#screen[data-photo="yes"] #hud,#screen[data-photo="yes"] header,#screen[data-photo="yes"] #hint,#screen[data-photo="yes"] #home{display:none!important}
+#photoBar{position:absolute;z-index:4;left:50%;bottom:24px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:8px 10px 8px 18px;border-radius:999px;background:#03182cd6;border:1px solid #a8f5ff42;font-size:14px;color:#dff7ff;opacity:.5;transition:opacity .25s;backdrop-filter:blur(8px);white-space:nowrap;max-width:94vw}
+#photoBar:hover,#photoBar:focus-within{opacity:1}
+#screen[data-photo="yes"] #photoBar{display:flex}
+#photoBar span{font-weight:600;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis}
+#photoBar button{padding:8px 15px;border-radius:999px;font-size:13.5px;font-weight:800;background:#ffca5e;color:#1b2a3a;flex:none}
+#photoBar button:hover{background:#ffe0a0}
+#photoBar button.glass{background:#ffffff1a;color:#eafcff;border:1px solid #ffffff3d}
+#photoBar button.glass:hover{background:#ffffff30}
+@media(max-width:520px){#photoBar{font-size:12.5px;gap:6px;bottom:14px;padding:6px 8px 6px 13px}#photoBar button{padding:7px 11px;font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -273,6 +294,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  <button id="pov" title="切换视角 V" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg><span id="povName">第一人称</span><kbd>V</kbd></button>
  <button class="icon riding" id="restart" aria-label="重新开始 R" title="重新开始 R"><svg><use href="#again"/></svg></button>
  <button class="icon riding" id="hold" aria-label="暂停 Esc" title="暂停 Esc"><svg><use href="#pause"/></svg></button>
+ <button class="icon" id="photoBtn" aria-label="照片模式 H" title="照片模式 H"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13.4" r="3.3"/></svg></button>
  <button class="icon" id="mute" aria-label="声音 M" title="声音 M"><svg><use href="#sound"/></svg></button>
  <button class="icon" id="full" aria-label="全屏 G" title="全屏 G"><svg><use href="#wide"/></svg></button>
  </nav>
@@ -281,7 +303,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  <div class="kicker"><i></i><span>雪线疾降　/　STELLAR RUN</span><s></s> 07</div>
  <h1>轻松<span>飞行</span></h1>
  <div class="route">望鲸峰 <em></em> 海拔 4,862 m <em></em> 6.48 km <em></em> 6 条星轨</div>
- <div id="modes"><button id="race" aria-pressed="true"><svg><use href="#flag"/></svg> 星海之旅</button><button id="trial" aria-pressed="false"><svg><use href="#timer"/></svg> 追时挑战</button><button id="escape" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1 19 11 4l4 6 2-3 6 12ZM6 12l4 2 4-4"/></svg>雪崩绝境</button></div>
+ <div id="modes"><button id="race" aria-pressed="true"><svg><use href="#flag"/></svg> 星海之旅</button><button id="trial" aria-pressed="false"><svg><use href="#timer"/></svg> 追时挑战</button><button id="escape" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M1 19 11 4l4 6 2-3 6 12ZM6 12l4 2 4-4"/></svg>雪崩绝境</button><button id="free" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 8h10.5a2.75 2.75 0 1 0-2.6-3.65M3 12.4h15.6a2.9 2.9 0 1 1-2.7 3.9M3 16.7h8.2a2.4 2.4 0 1 1-2.3 3.1"/></svg>自由漫游</button></div>
  <div class="preset"><button id="assist" aria-pressed="true" title="切换自动控高 / 手动控高"><i></i><span id="aidName">自动控高</span></button><span id="explain">金环变绿就松开方向。</span></div>
  <div id="launch">
  <button class="primary" id="start"><span id="startLabel">开始疾降</span> <svg><use href="#go"/></svg></button>
@@ -295,7 +317,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  <div id="splitClock" hidden></div>
  <div class="chrono"><svg><use href="#timer"/></svg><div><label id="timeTitle">用时</label><strong id="time">00:00.00</strong></div></div>
  <div class="line"><div><b id="place">鲸鸣山脊</b><b class="stars">✦ <i id="stars">0 / 4</i></b> <b id="left">6,480 m</b></div><figure><i id="progress"></i><span></span><span></span><span></span><em id="behind"></em></figure><div id="stormBar"><b>雪崩　<i id="escapeDist">88 m</i></b><b id="trend">追近</b></div><div id="airBar"><b id="airInfo"></b><b id="airH"></b></div></div>
- <div class="score"><div><label>得分</label><strong id="points">0</strong></div><small id="mult"></small><span><svg><use href="#flag"/></svg><b id="passed">0 / 40</b><b id="factor"></b></span></div>
+ <div class="score"><div><label>得分</label><strong id="points">0</strong></div><small id="mult"></small><span><svg><use href="#flag"/></svg><b id="passed">0 / 40</b><b id="factor"></b></span><b id="pot"></b></div>
  <button id="awaken" aria-label="心流爆发 F"><b id="fuel"></b><kbd>F</kbd><i id="fuelBar"></i></button>
  <div class="energy" id="energy">
  <div><svg><use href="#bolt"/></svg><b id="chargeText">冲刺蓄能</b> <kbd>空格</kbd></div><figure><i id="charge"></i></figure></div>
@@ -312,6 +334,7 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
  </div>
 </div>
 <div id="loading"><svg><use href="#mount"/></svg><p id="status">正在铺设雪道…</p></div>
+<div id="photoBar"><span id="photoNote">照片模式 · P 拍照 · H 退出</span><button id="photoShot">保存照片</button><button class="glass" id="photoExit">退出</button></div>
 </main>
 <script>/* Three.js 0.181.2
 The MIT License
@@ -4359,6 +4382,13 @@ for(const [idx,d] of [[2,1],[6,-1],[10,-1],[14,1],[18,-1],[22,1],[27,1],[31,-1],
  const u=d*min(5.3,width(s)-3.6);
  ramps.push({s,u,half:2.2,ringS:s+13,taken:false});
 }
+// 「兑现门」：连击 ≥4 时点亮的金色光环，落在两门之间、偏在下一门的对侧。
+// 穿过它 = 把连击奖池（P.pot）兑现进总分，但连击归零；不穿 = 继续攒奖池，
+// 一旦漏门、摔倒或失衡，奖池和连击一起清零。位置刻意避开岔路、跳台与天空段。
+const BANK_MIN=4, BANK_GAIN=110;
+const banks=[
+ {s:1530,u:6.1},{s:1854,u:6.1},{s:2174,u:6.1},{s:4003,u:6.1},{s:4272,u:-6.1},{s:5982,u:-6.1},{s:6202,u:6.1}
+].map((b,i)=>({...b,i,half:2.35,r:2.05,done:false,hinted:false,mesh:null}));
 const TIME_START=18, GATE_TIME=2, CLEAN_TIME=3, RING_TIME=2;
 const rampShape=p=>p<0||p>1?0:p*(.44+.56*p)*1.07;
 function onRamp(s,u){
@@ -5030,6 +5060,29 @@ function buildGates(list,b,lo,hi,flag,mark){
      const s=LENGTH+k*.73,u=(j-18)*.73;
      b.quad(pt(s,u,.06),pt(s,u+.73,.06),pt(s+.73,u+.73,.06),pt(s+.73,u,.06),(j+k)%2?0x142945:0xf8feff);
    }
+ }
+ // 兑现门：一圈金色光环（连击达标时变亮并发光，未达标时是冷灰色）。
+ for(const a of banks){
+   if(a.s<lo||a.s>=hi)continue;
+   const ring=new Batch(),circle=(j,r)=>[cos(TAU*j/28)*r,sin(TAU*j/28)*r,0];
+   for(let k=0;k<28;k++)ring.rod(circle(k,a.r),circle(k+1,a.r),.096,k%7===0?0xfffce3:0xffb934,.096,5);
+   for(let j=0;j<6;j++){
+     const p=[.57*cos(j*TAU/6),0,.57*sin(j*TAU/6)],q=[.57*cos((j+1)*TAU/6),0,.57*sin((j+1)*TAU/6)];
+     ring.tri(p,q,[0,.87,0],j%2?0xfff0a8:0xffc02a);
+     ring.tri(q,p,[0,-.87,0],j%2?0xffa31f:0xffcf44);
+   }
+   const loc=pt(a.s,a.u,2.5);
+   a.mesh=ring.mesh(new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:true,vertexShader:vert,uniforms:{on:{value:0},now:clockU},
+     fragmentShader:`uniform float on;uniform float now;varying vec3 rgb;varying float dist;
+     void main(){
+       float glow=.72+.28*sin(now*3.4+rgb.g*9.);
+       vec3 hot=vec3(1.,clamp(rgb.g*.62+.42,.55,1.),rgb.b*.32)*glow;
+       vec3 cold=vec3(.4,.5,.62)+.1*glow;
+       vec3 c=mix(cold,hot,clamp(on,0.,1.));
+       gl_FragColor=vec4(mix(c,vec3(.24,.47,.744),smoothstep(43.,158.,dist)),smoothstep(.44,2.2,dist)*mix(.6,1.,on));
+     }`}));
+   a.mesh.position.set(...loc);
+   list.push(a.mesh);
  }
 }
 function cabin(){
@@ -6212,7 +6265,7 @@ function roller(s,u){
  return d>=12?0:smooth(1-d/12)*(.92+.16*cos(u*.7));
 }
 function chase(p,dt){
- if(!p.stormLive||p.flight||mode===1){waveS.value=-600;return}
+ if(!p.stormLive||p.flight||mode===1||mode===3){waveS.value=-600;return}
  const leg=skies[p.flights-1],k=p.s-leg.b;
  const breakoff=p.flights===1?390:p.flights===2?690:719;
  if(k>breakoff){p.stormLive=false;p.crumble=0;waveS.value=-600;p.surf=0;if(p.tip.includes('乘浪'))p.guide=0;return}
@@ -6245,7 +6298,7 @@ function chase(p,dt){
  if(p.distance>46)p.warned=false;
  if(p.distance<=0&&mode!==2){
    p.collapses++;p.stormLive=false;p.guide=0;p.crumble=0;p.surf=0;p.shock=1;p.speed*=.51;
-   p.score=max(0,p.score-500);p.combo=0;p.jet=p.boost=0;p.flow=max(0,p.flow-30);
+   p.score=max(0,p.score-500);p.combo=0;p.pot=0;p.jet=p.boost=0;p.flow=max(0,p.flow-30);
    waveS.value=-600;popup('卷入雪浪 · 失速扣分',true,1.61);tone(123,.56,.27,37);
  }
 }
@@ -6258,7 +6311,7 @@ function stormAudio(){
 function stormSound(t,on){
  if(!roar)return;
  const f=P.crumble;
- const volume=on&&P.stormLive&&mode!==1?.12+.24*(1-ease(35,128,P.distance))+f*.61:0;
+ const volume=on&&P.stormLive&&mode!==1&&mode!==3?.12+.24*(1-ease(35,128,P.distance))+f*.61:0;
  roar.gain.setTargetAtTime(volume*(1+.1*sin(4.5*anim)),t,.075);
  rumble.frequency.setTargetAtTime(99+f*215+25*sin(2.81*anim),t,.1);
 }
@@ -6321,7 +6374,7 @@ function makeStorm(){
  plume.frustumCulled=false;plume.renderOrder=12;plume.visible=false;scene.add(plume);
 }
 function drawStorm(p,glance,home,t){
- const on=p.stormLive&&mode!==1&&!home;
+ const on=p.stormLive&&mode!==1&&mode!==3&&!home;
  // Upload the snow billboards and link the shader off-camera on the first
  // render. The first visible snow front should not pay that cost at 100 km/h.
  if(!plume.userData.warmed){
@@ -6340,7 +6393,7 @@ function drawStorm(p,glance,home,t){
  squall.visible=a>.001;squall.material.uniforms.white.value=a*.93;
 }
 function stormHud(p){
- const live=p.stormLive&&mode!==1;
+ const live=p.stormLive&&mode!==1&&mode!==3;
  scr.dataset.surge=live?'yes':'no';
  if(!live)return;
  const distance=max(0,Math.ceil(p.distance));
@@ -6415,7 +6468,7 @@ function landStyle(p){
  if(r&&r.phase>=.86)p.moves.push(r.kind);
  const miss=r&&r.phase<.86,grab=p.styleState==='prepared';
  if(!p.spoiled&&(heldLate||miss)){
-   p.fumbles++;p.speed*=.77;p.boost=p.jet=p.combo=0;
+   p.fumbles++;p.speed*=.77;p.boost=p.jet=p.combo=0;p.pot=0;
    p.landingTime=1.16;p.stable=false;p.landText=miss?'旋转未完成 · 失衡':'松手过晚 · 失衡';
    instruct(miss?'蓄满起跳，腾空后尽早旋转':'抓板亮金后，落地前松开',1.37);tone(139,.24,.24,58);
  }else if(!p.spoiled&&(grab||p.moves.length)){
@@ -6644,11 +6697,11 @@ function wingStep(p,dt,input,up,down){
  if(p.s>=f.b){
    const soft=abs(p.u)<5.8&&abs(p.vx)<10&&abs(p.zv)<9;
    if(soft){p.safe++;p.score+=550;flowUp(p,23);popup('精准着陆  +550');tone(763,.31,.25,1320)}
-   else{p.speed*=.62;p.combo=0;p.shock=.52;p.badLand++;popup('重着陆 · 减速',true)}
+   else{p.speed*=.62;p.combo=0;p.pot=0;p.shock=.52;p.badLand++;popup('重着陆 · 减速',true)}
    p.flight=null;p.guide=0;p.roll=null;p.shine=0;p.speed=min(p.speed,38.83);p.air=p.zv=p.steep=0;p.dip=.36;
    p.s=p.s+.001;p.jumpLock=.4;p.surfSpent=false;p.front=p.s-47;
-   p.splits.push(p.time);p.distance=47;p.stormLive=mode!==1;p.warned=false;powder(82,0,1.65);tone(122,.32,.19,63);
-   if(mode!==1)instruct(coarse?'雪浪在身后 · 贴近后按住乘浪，松开冲出':'雪崩逼近 · 30 米内按住 Shift 乘浪，松开借力',3.5);
+   p.splits.push(p.time);p.distance=47;p.stormLive=mode!==1&&mode!==3;p.warned=false;powder(82,0,1.65);tone(122,.32,.19,63);
+   if(mode!==1&&mode!==3)instruct(coarse?'雪浪在身后 · 贴近后按住乘浪，松开冲出':'雪崩逼近 · 30 米内按住 Shift 乘浪，松开借力',3.5);
  }
  p.time+=dt;if(mode===1){p.bank-=dt;if(p.bank<=0)finish(false)}
 }
@@ -7492,9 +7545,9 @@ function timeStr(t){
 function write(id,v){let node=$(id);if(node.textContent!==String(v))node.textContent=v}
 function choose(v){
  mode=v;scr.dataset.mode=String(v);tuneFlight();
- for(const [i,id] of ['race','trial','escape'].entries())$(id).setAttribute('aria-pressed',String(v===i));
- write('explain',v===2?'落地后，雪崩紧追不舍。被追上即结束。':v===1?'18 秒起步，过门、起飞和穿环都可续时。':assisted?'飞行只需左右转向，金环变绿就松开。':'飞行用 ↑ 俯冲、↓ 抬升，左右转向。');
- write('startLabel',v===2?'开始逃生':v===1?'开始挑战':'开始疾降');
+ for(const [i,id] of ['race','trial','escape','free'].entries())$(id).setAttribute('aria-pressed',String(v===i));
+ write('explain',v===3?(coarse?'没有计时和雪崩。点右上角相机进入照片模式。':'没有计时和雪崩。按 H 进入照片模式，P 存图。')+(assisted?'':'飞行用 ↑ 俯冲、↓ 抬升。'):v===2?'落地后，雪崩紧追不舍。被追上即结束。':v===1?'18 秒起步，过门、起飞和穿环都可续时。':assisted?'飞行只需左右转向，金环变绿就松开。':'飞行用 ↑ 俯冲、↓ 抬升，左右转向。');
+ write('startLabel',v===3?'开始漫游':v===2?'开始逃生':v===1?'开始挑战':'开始疾降');
  const pb=best();write('pb',pb.finish?'最佳 '+timeStr(pb.time)+'　最高 '+num(pb.score)+' 分':pb.distance?'最远 '+floor(pb.distance)+' m':'');
 }
 function audio(){
@@ -7543,24 +7596,45 @@ function callWhale(shift=1){
 }
 function silence(){sound=!sound;audio();if(master)master.gain.setTargetAtTime(sound?.53:0,ac.currentTime,.03);
  $('mute').innerHTML='<svg><use href="#'+(sound?'sound':'silent')+'"/></svg>';$('mute').setAttribute('aria-label',sound?'静音 M':'开启声音 M')}
+// 照片模式：隐藏全部界面层，只留 3D 画面；P 把当前帧存成 PNG。
+function togglePhoto(){
+ if(state!=='active')return;
+ photo=!photo;scr.dataset.photo=photo?'yes':'no';P.guide=0;
+ write('photoNote','照片模式 · P 拍照 · H 退出');
+}
+function snap(){if(state==='active')shotQueued=true;}
+function saveShot(){
+ shotQueued=false;
+ try{
+   const url=canvas.toDataURL('image/png');
+   const a=document.createElement('a');
+   a.download='雪线疾降-'+zones[zone(P.s)]+'-'+Math.round(P.time)+'s.png';a.href=url;
+   document.body.appendChild(a);a.click();a.remove();
+   write('photoNote','已保存照片 ✓');
+   clearTimeout(saveShot.timer);saveShot.timer=setTimeout(()=>write('photoNote','照片模式 · P 拍照 · H 退出'),2200);
+ }catch(err){write('photoNote','保存失败 · 再按一次 P')}
+}
 function change(v){
  state=v;scr.dataset.state=v;$('dialog').hidden=!(v==='pause'||v==='done');
+ if(v!=='active'){photo=false;shotQueued=false;scr.dataset.photo='no'}
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  clearInput();soundTick();
 }
 function clearInput(){touchGrab=false;keys.clear();touchBrake=steerMouse=pushing=false;touchId=null;mouse=0;}
 function reset(){
- P={s:0,u:0,speed:0,vx:0,lean:0,time:0,bank:TIME_START,score:0,combo:0,topCombo:0,hits:0,perfect:0,fastest:0,index:0,
+ P={s:0,u:0,speed:0,vx:0,lean:0,time:0,bank:TIME_START,score:0,combo:0,topCombo:0,pot:0,bankN:0,bankSum:0,hits:0,perfect:0,fastest:0,index:0,
     boost:0,charge:0,crashes:0,air:0,zv:0,invul:0,shock:0,brake:0,pop:0,msg:0,text:'',bad:false,ring:0,guide:0,tip:'',dip:0,rail:0,lift:0,board:null,splits:[],flying:false,echo:0,stars:0,style:0,poseTime:0,styleState:'idle',landings:0,fumbles:0,landingTime:0,stable:false};
  initMoves(P);initJourney(P);
  for(const a of leaps)a.taken=false;
  for(const g of gates)g.state=0;
  for(const r of ramps)r.taken=false;
+ for(const b of banks){b.done=false;b.hinted=false;if(b.mesh)b.mesh.material.uniforms.on.value=0}
  accumulator=0;
  stroke.fill(0);traces.geometry.attributes.position.needsUpdate=true;for(const v of dots)v.life=0;updateSpray(0);
  $('hurt').style.opacity=$('flame').style.opacity=0;
 }
 let rival=[];
+let photo=false,shotQueued=false;
 function begin(){
  recent();
  const pointer=state==='active'&&pushing?{touchId,steerMouse,mouse}:null;
@@ -7569,8 +7643,8 @@ function begin(){
  keyboardDrive=held.some(movementKey);
  if(pointer){pushing=true;touchId=pointer.touchId;steerMouse=pointer.steerMouse;mouse=pointer.mouse;}
  if(drill){startLesson();return}
- callWhale();tone(449,.18,.18,670);write('timeTitle',mode===1?'倒计时':'用时');
- instruct(coarse?'按住雪道加速，左右滑动转向':mode===2?'按住 ↑ 加速 · 转弯后松开方向键':'按住 ↑ 加速 · ← → 或鼠标转向',1.94);
+ callWhale();tone(449,.18,.18,670);write('timeTitle',mode===1?'倒计时':mode===3?'漫游时长':'用时');
+ instruct(mode===3?'自由漫游 · 没有计时与雪崩'+(coarse?'':'，按 H 进入照片模式'):coarse?'按住雪道加速，左右滑动转向':mode===2?'按住 ↑ 加速 · 转弯后松开方向键':'按住 ↑ 加速 · ← → 或鼠标转向',mode===3?2.6:1.94);
  if(mode===2){tone(66,1.5,.27,34);tone(97,1.3,.16,42,.37)}
  hud();
 }
@@ -7589,12 +7663,13 @@ function boost(){
 function displayModal(end,win=false,rec=''){
  if(drill){lessonPanel(end);return}
  $('toRace').hidden=true;
- write('eyebrow','SNOWLINE　/　'+['星海之旅','追时挑战','雪崩绝境'][mode]+(end&&win?'　/　'+(P.hits===40&&P.airs===airCount()?'全门全环':P.hits+P.airs>=50?'金牌':P.hits+P.airs>=36?'银牌':'完赛'):''));
+ write('eyebrow','SNOWLINE　/　'+['星海之旅','追时挑战','雪崩绝境','自由漫游'][mode]+(end&&win?'　/　'+(P.hits===40&&P.airs===airCount()?'全门全环':P.hits+P.airs>=50?'金牌':P.hits+P.airs>=36?'银牌':'完赛')+(P.bankN?' · 兑现 '+P.bankN+' 次':''):''));
  write('result',!end?'旅程暂停':!win?(mode===2?'被雪崩追上':'时间耗尽'):mode===2?'成功突围':'抵达极光湾');
- const data=[['滑行时间',timeStr(P.time)],['总得分',num(P.score)],['旗门 · 精准 '+P.perfect,P.hits+' / 40'],['空中门 · 支线 '+P.bonusRings,P.airs+' / '+airCount()],['鲸流飞行',P.wakeSec.toFixed(1)+' 秒'],['精准着陆',P.safe+' / 3'],['惊险擦过',P.near+' 次'],['心流爆发',P.auroras+' 次'],['雪崩冲浪',mode===1?'—':P.surfs+' / 3'],['极速',Math.round(P.fastest*3.6)+' km/h'],['星轨 · 摘星 '+P.crystals,P.orbits+' / '+arcs.length],['碰撞',P.crashes+' 次']];
+ const data=[['滑行时间',timeStr(P.time)],['总得分',num(P.score)],['旗门 · 精准 '+P.perfect,P.hits+' / 40'],['空中门 · 支线 '+P.bonusRings,P.airs+' / '+airCount()],['鲸流飞行',P.wakeSec.toFixed(1)+' 秒'],['精准着陆',P.safe+' / 3'],['惊险擦过',P.near+' 次'],['心流爆发',P.auroras+' 次'],['雪崩冲浪',mode===1||mode===3?'—':P.surfs+' / 3'],['极速',Math.round(P.fastest*3.6)+' km/h'],['星轨 · 摘星 '+P.crystals,P.orbits+' / '+arcs.length],['碰撞',P.crashes+' 次']];
+ if(P.bankN)data.push(['兑现奖池',P.bankN+' 次 · '+num(P.bankSum)+' 分']);
  $('stats').innerHTML=data.map(([a,b])=>'<div><label>'+a+'</label><b>'+b+'</b></div>').join('');
  const help=assisted?(coarse?'按住左右滑动，飞行时自动控高，金环变绿就松手。':'地面 ↑ 加速，↓ 刹车，← → 转向。飞行会自动控高，朝金环转向，环变绿就松开。↓ 减速，Q 侧滚。空格冲刺，V 视角，B 影子。'):coarse?'按住滑动转向，长按起跳松开。翼装时上滑俯冲、下滑抬升，点侧滚换线。':'← → 转向，↑ 加速，↓ 刹车。E 蓄跳，Q 转体，Shift 抓板。翼装时 ↑ 俯冲，↓ 抬升，方向 + Q 侧滚。空格冲刺，F 心流，V 视角，C 回望，B 个人影子。';
- const tactics=mode===1?'过旗门和空中门续时，连穿三颗紫星再加 1.5 秒。':'雪浪逼近 30 米时按住 '+(coarse?'乘浪':'Shift')+'，亮金松开可冲出雪崩。';
+ const tactics=mode===1?'过旗门和空中门续时，连穿三颗紫星再加 1.5 秒。':mode===3?'没有计时和雪崩。'+(coarse?'点右上角相机':'按 H ')+'进入照片模式，P 保存照片。':'雪浪逼近 30 米时按住 '+(coarse?'乘浪':'Shift')+'，亮金松开可冲出雪崩。连击≥4 穿金环可兑现奖池，漏门或摔倒则清零。';
  const outcome=win?rec+'　·　旗门连击最高 ×'+P.topCombo+'　·　组合特技 '+P.combos+' 次':'已完成 '+floor(P.s)+' m　·　'+tactics;
  write('note',end?outcome:help+'\n'+tactics);
  write('resume',end?'再来一次':'继续滑行');
@@ -7632,18 +7707,45 @@ function gate(g,u){
    P.topCombo=max(P.combo,P.topCombo);g.state=precise?2:1;
    const factor=comboFactor(P.combo);
    const score=(precise?160:100)*factor;P.score+=score;P.perfect+=+precise;
+   P.pot=min(99999,P.pot+BANK_GAIN*factor);
    const sec=precise?CLEAN_TIME:GATE_TIME;if(mode===1)P.bank+=sec;
    popup((precise?'精准过门':'过门')+'  +'+score+(mode===1?'　+'+sec+'s':''));
    recharge(precise?38:22);
    tone(510+35*min(9,P.combo),.15,.19,784);if(precise)tone(995,.22,.13,1435,.058);
- }else{g.state=-1;P.combo=0;popup('漏门　·　连击重置',true,.59);tone(188,.19,.17,113)}
+ }else{P.combo=0;P.pot=0;g.state=-1;
+   if(mode===3)popup('漏门',false,.5);
+   else{popup('漏门　·　连击与奖池清零',true,.59);tone(188,.19,.17,113)}
+ }
+}
+// 穿过金色兑现门：把连击奖池一次性兑现进总分，连击从零重新攒。
+function cashOut(b,p){
+ const gain=p.pot;
+ p.score+=gain;p.bankN++;p.bankSum+=gain;p.pot=0;p.combo=0;p.echo=1;
+ p.speed=min(p.flight?56:38.6,p.speed+2.8);recharge(36);powder(58,0,1.35);
+ popup('兑现奖池  +'+num(gain)+'　·　连击清零',false,1.55);
+ tone(659,.2,.16,988);tone(880,.25,.16,1318,.09);tone(1318,.34,.16,1760,.19);callWhale(1.18);
+}
+// HUD：显示奖池与最近一道兑现门的距离；同时点亮/熄灭前方金环。
+function bankHud(p){
+ const next=banks.find(b=>!b.done&&b.s>p.s-2);
+ const ready=p.combo>=BANK_MIN&&p.pot>0;
+ for(const b of banks)if(b.mesh)b.mesh.material.uniforms.on.value=!b.done&&p.combo>=BANK_MIN?1:0;
+ let txt='';
+ if(p.pot>0){
+   txt='奖池 '+num(p.pot);
+   if(next){
+     const d=max(0,Math.ceil(next.s-p.s));
+     if(d<170)txt+='　·　'+(p.combo>=BANK_MIN?'金环兑现 '+d+' m':'金环 '+d+' m');
+   }
+ }
+ write('pot',txt);$('pot').classList.toggle('hot',ready&&next&&next.s-p.s<170);
 }
 function crash(side,tree,ice=false){
  if(P.invul>0)return;
  P.brush=null;P.chainTime=P.rim=P.surf=0;P.flow=max(0,P.flow-15);P.invul=.57;P.shock=1;P.jet=P.routeTime=0;P.windup=false;P.load=0;
  if(P.air){P.styleState='skip';P.spoiled=true}
  P.speed=max(5.4,P.speed*(ice?.34:tree?.43:.58));P.vx=-side*(tree?5.8:4.6);
- P.combo=0;P.crashes++;P.boost=0;P.charge=max(0,P.charge-18);
+ P.combo=0;P.pot=0;P.crashes++;P.boost=0;P.charge=max(0,P.charge-18);
  instruct(ice?'绕开冰脊 · 青色疾速，金色飞跃':side>0?'向左回到雪道':'向右回到雪道',.8);
  popup(ice?'撞上冰脊 · 减速':tree?'撞树　减速':'碰网　减速',true,.9);
  powder(94,0,1.66);tone(tree?116:173,.31,.53,38,0,'triangle');
@@ -7780,6 +7882,20 @@ function step(dt){
  if(g&&s<g.s&&p.s>=g.s){
    gate(g,mix(oldU,p.u,clamp((g.s-s)/(p.s-s))));p.index++;
  }
+ // 兑现门：穿过金环 = 兑现奖池（连击≥4）；不穿 = 继续攒。漏门/摔倒已在上方清零奖池。
+ for(const b of banks){
+   if(b.done||s>=b.s)continue;
+   if(p.s>=b.s){
+     b.done=true;
+     const x=mix(oldU,p.u,clamp((b.s-s)/(p.s-s)));
+     if(abs(x-b.u)<=b.half){
+       if(p.combo>=BANK_MIN&&p.pot>0)cashOut(b,p);
+       else{popup('兑现门未开启 · 连击 '+BANK_MIN+' 起可兑现',true,.7);tone(236,.16,.1,180)}
+     }
+   }else if(!b.hinted&&p.combo>=BANK_MIN&&p.pot>0&&b.s-p.s<92){
+     b.hinted=true;instruct('金环兑现 · 穿过 +'+num(p.pot)+'，略过继续攒',1.8);
+   }
+ }
  if(p.air<=0&&!p.board){
    carve(s,oldU,p.s,p.u);
    if(abs(p.vx)>1.35||brake||rng()<.14)powder(brake?5:abs(p.vx)>3?3:1,brake?0:-Math.sign(p.vx),brake?1.48:.98);
@@ -7798,7 +7914,7 @@ function step(dt){
 }
 function hud(){
  const p=P,speed=Math.round(p.speed*3.6);
- moveHud(p);
+ moveHud(p);bankHud(p);
  write('speed',speed);write('stars',p.stars+' / 4');write('passed',p.hits+' / 40');write('points',num(p.score));
  write('mult',p.combo>1?p.combo+' 连击':'');write('factor',p.combo>=4?'×'+comboFactor(p.combo+1):'');
  write('time',timeStr(mode===1?p.bank:p.time));$('time').style.color=mode===1&&p.bank<8?'#ff8e51':'';
@@ -7859,7 +7975,7 @@ function frame(now){
      updateSpray(dt);
      if((uiCounter++&1)===0){hud();soundTick()}
    }
-   paint(anim,dt);
+   paint(anim,dt);if(shotQueued)saveShot();
    if(ms<400){
      ema=mix(ema,min(ms,55),.057);tune+=dt;
      if(ema<17.7)clean+=dt;else clean=0;
@@ -7874,8 +7990,10 @@ function bind(){
  $('practice').onclick=lesson;
  $('toRace').onclick=()=>{leaveLesson();begin()};
  $('pov').onclick=()=>{setView(!follow);$('pov').blur()};setView(false);
- $('escape').onclick=()=>choose(2);$('start').onclick=begin;$('race').onclick=()=>choose(0);$('trial').onclick=()=>choose(1);
+ $('escape').onclick=()=>choose(2);$('start').onclick=begin;$('race').onclick=()=>choose(0);$('trial').onclick=()=>choose(1);$('free').onclick=()=>choose(3);
  $('restart').onclick=begin;$('hold').onclick=pause;$('mute').onclick=silence;
+ $('photoBtn').onclick=()=>{togglePhoto();$('photoBtn').blur()};
+ $('photoShot').onclick=snap;$('photoExit').onclick=()=>{if(photo)togglePhoto()};
  $('resume').onclick=()=>state==='pause'?pause():begin();$('back').onclick=home;
  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await scr.requestFullscreen()}catch{}};
  if(!scr.requestFullscreen)$('full').hidden=true;
@@ -7894,6 +8012,8 @@ function bind(){
    if(k==='KeyG')$('full').click();
    if(k==='KeyM')silence();
    if(k==='KeyB'&&!drill)toggleGhost();
+   if(k==='KeyH'&&state==='active'){togglePhoto();return}
+   if(k==='KeyP'&&photo&&state==='active'){snap();return}
    if(k==='Escape'||k==='KeyP')pause();
    if(k==='KeyR'){begin();return}
    if((k==='Enter'||k==='Space')&&state!=='active'){
