@@ -291,6 +291,69 @@ h1 span{color:#66ffe2}h1{font-size:min(7.56vw,13.5vh);margin:.14em 0 .13em}
 @media(max-width:560px){#postcard .pc-bar{flex-wrap:wrap}#postcard .pc-name{flex:1 1 100%;text-align:center;order:9}#postcard .pc-nav{width:33px;height:46px;font-size:23px}}
 #screen:not([data-state="pause"]):not([data-state="done"]) #postcard{display:none}
 @media(max-width:700px){#postcard{margin-bottom:.7em}}
+
+/* === 手机专版 v3：三键极简（仅 pointer:coarse，电脑版不受影响） === */
+@media(pointer:coarse){
+ /* 手机端移除转体、抓板两键，只留 刹车/起跳/冲刺 */
+ #screen #hud #touch #spinBtn,#screen #hud #touch #grab{display:none!important}
+ #screen #hud #touch{
+   display:grid;grid-template-columns:repeat(3,1fr);
+   gap:9px;width:min(56vw,206px);right:14px;left:auto;transform:none;
+   bottom:calc(14px + env(safe-area-inset-bottom,0px));
+   pointer-events:auto;z-index:3;background:none;border:none;
+   box-shadow:none;backdrop-filter:none;padding:0
+ }
+ #screen #hud #touch button{
+   min-width:0;height:52px;padding:0 4px;border-radius:999px;
+   background:#08243bb8;border:1px solid #ffffff40;color:#eef8ff;
+   font-size:1.05em;letter-spacing:.03em;display:grid;place-items:center;
+   white-space:nowrap;box-shadow:0 4px 14px #02101f38;
+   -webkit-tap-highlight-color:transparent;backdrop-filter:blur(6px)
+ }
+ #screen #hud #touch #slow{order:1}
+ #screen #hud #touch #leap{order:2}
+ #screen #hud #touch #dash{order:3;
+   background:linear-gradient(105deg,#ff7225,#ff411e);border-color:#ffb69166}
+ /* 速度表缩小上移，留出呼吸 */
+ #screen #hud .speed{
+   width:6.2em;height:5.2em;right:14px;left:auto;top:auto;
+   bottom:calc(14px + env(safe-area-inset-bottom,0px) + 92px)
+ }
+ #screen #hud .speed strong{font-size:2.35em;margin-top:1.08em}
+ #screen #hud #guide{bottom:40%}
+ #screen #hud .energy{left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:10.4em}
+ #screen #hud #awaken{bottom:calc(14px + env(safe-area-inset-bottom,0px) + 60px)}
+ #screen #hud #edgeName{bottom:calc(14px + env(safe-area-inset-bottom,0px) + 100px)}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #screen #hud #touch{
+   grid-template-columns:repeat(3,1fr);gap:8px;
+   width:min(34vw,214px);right:16px;
+   bottom:calc(12px + env(safe-area-inset-bottom,0px))
+ }
+ #screen #hud #touch button{height:46px;font-size:.98em}
+ #screen #hud .speed{
+   width:5.3em;height:4.5em;right:18px;
+   bottom:calc(12px + env(safe-area-inset-bottom,0px) + 78px)
+ }
+ #screen #hud .speed strong{font-size:2.05em;margin-top:1em}
+ #screen #hud #guide{bottom:44%}
+ #screen #hud .energy{bottom:calc(12px + env(safe-area-inset-bottom,0px));left:14px;width:10.4em}
+ #screen #hud #awaken{bottom:calc(12px + env(safe-area-inset-bottom,0px) + 56px)}
+ #screen #hud #edgeName{bottom:calc(12px + env(safe-area-inset-bottom,0px) + 92px)}
+}
+
+/* === 手机专版：顶部错层分区，用时/路线/图标不再抢位（仅触屏，电脑版不受影响） === */
+@media(pointer:coarse) and (orientation:portrait){
+ #screen #hud .chrono{top:calc(var(--edge) + 40px)}
+ #screen #hud .line{top:calc(var(--edge) + 40px)}
+ #screen #hud .score{top:calc(var(--edge) + 104px)}
+ #screen #hud #splitClock{top:calc(var(--edge) + 196px)}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #screen #hud .line{top:calc(var(--edge) + 52px);left:calc(var(--edge) + 132px);transform:none;width:min(30vw,224px)}
+ #screen #hud #splitClock{top:calc(var(--edge) + 140px)}
+}
 </style>
 </head>
 <body>
@@ -6408,7 +6471,7 @@ function chase(p,dt){
  p.front+=dt*p.pursuit;p.distance=p.s-p.front;
  waveS.value=p.front+17;
  p.closest=min(p.distance,p.closest);p.crumble=.73*(1-ease(4,41,p.distance));
- const held=keys.has('ShiftLeft')||keys.has('ShiftRight')||touchGrab;
+ const held=keys.has('ShiftLeft')||keys.has('ShiftRight')||touchGrab||touchBrake;
  const ride=p.distance<=30&&!p.surfSpent&&p.air<.02&&!p.board;
  if(ride&&held){
    p.surf+=dt;
@@ -7107,7 +7170,7 @@ function journeyHud(p){
  write('mult',flying?'':p.combo>1?p.combo+' 连击':'');
  const surf=p.stormLive&&p.distance<=30&&!p.surfSpent&&p.air<=0;
  write('spinBtn',flying?p.rollLock>0?'回翼':'侧滚':'转体');
- write('slow',flying?assisted?'减速':'抬升':'刹车');
+ write('slow',surf?'乘浪':flying?assisted?'减速':'抬升':'刹车');
  write('grab',surf?'乘浪':'抓板');
  if(flying&&!assisted){
    const label=next?leadHint(p,next):abs(p.u)<4?'准备着陆':p.u>0?'← 向左回正':'向右回正 →';
@@ -7886,7 +7949,7 @@ function begin(){
  if(pointer){pushing=true;touchId=pointer.touchId;steerMouse=pointer.steerMouse;mouse=pointer.mouse;}
  if(drill){startLesson();return}
  callWhale();tone(449,.18,.18,670);write('timeTitle',mode===1?'倒计时':mode===3?'漫游时长':'用时');
- instruct(mode===3?'自由漫游 · 没有计时与雪崩'+(coarse?'':'，按 H 进入照片模式'):coarse?'按住雪道加速，左右滑动转向':mode===2?'按住 ↑ 加速 · 转弯后松开方向键':'按住 ↑ 加速 · ← → 或鼠标转向',mode===3?2.6:1.94);
+ instruct(mode===3?'自由漫游 · 没有计时与雪崩'+(coarse?'':'，按 H 进入照片模式'):coarse?'左侧按住加速，左右滑动转向':mode===2?'按住 ↑ 加速 · 转弯后松开方向键':'按住 ↑ 加速 · ← → 或鼠标转向',mode===3?2.6:1.94);
  if(mode===2){tone(66,1.5,.27,34);tone(97,1.3,.16,42,.37)}
  hud();
 }
@@ -8402,7 +8465,7 @@ function step(dt){
  p.time+=dt;if(mode===1)p.bank-=dt;
  chase(p,dt);
  if(s<164&&p.s>=164)instruct(assisted?'自动展翼 · 只需左右转向':coarse?'断崖将至 · 自动展开翼装':'断崖将至 · 松开 ↑ 自动展翼',2.3);
- if(s<1320&&p.s>=1320&&!p.manual)instruct(coarse?'长按起跳后松开，空中再点空翻':'长按 E 松开起跳 · 空中 Q 转体 / E 空翻',1.85);
+ if(s<1320&&p.s>=1320&&!p.manual)instruct(coarse?'长按起跳后松开':'长按 E 松开起跳 · 空中 Q 转体 / E 空翻',1.85);
  if(zone(p.s)!==before){
    const prior=rival[before],delta=p.time-prior;
    p.splits.push(p.time);
