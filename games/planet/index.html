@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>粒子星球 · 气象台（双手手势）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2720%27 fill=%27%23111%27/%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2726%27 fill=%27%23ffaa00%27/%3E%3C/svg%3E">
+    <style>
+        body {
+            margin: 0; padding: 0; overflow: hidden; background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container { position:absolute; top:0; left:0; width:100%; height:100%; z-index:1; }
+        /* 天气叠加层：透明、不挡手势 */
+        #fx { position:absolute; top:0; left:0; width:100%; height:100%; z-index:2; pointer-events:none; }
+
+        #input-video { position:absolute; top:0; left:0; width:640px; height:480px; opacity:0; pointer-events:none; }
+
+        #ui-layer {
+            position:absolute; top:18px; left:18px; z-index:10;
+            color: rgba(255,255,255,0.88); pointer-events:none; user-select:none;
+        }
+        h1 { margin:0; font-size:1.4rem; text-transform:uppercase; letter-spacing:2px;
+             text-shadow:0 0 10px rgba(255,166,0,0.8); }
+        .instruction { margin-top:10px; font-size:0.82rem; background:rgba(0,0,0,0.5);
+            padding:10px 12px; border-radius:8px; border-left:3px solid #ffaa00; line-height:1.7; max-width:340px; }
+        .instruction b { color:#ffd479; }
+        .status { margin-top:8px; font-weight:bold; color:#00ffcc; font-size:0.95rem; }
+        .status2 { margin-top:4px; font-weight:bold; color:#ff8ec2; font-size:0.9rem; min-height:18px; }
+
+        #overlay {
+            position:absolute; inset:0; z-index:30; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; gap:16px;
+            background:rgba(0,0,0,0.55); backdrop-filter:blur(2px);
+        }
+        #overlay h2 { color:#ffaa00; letter-spacing:4px; text-shadow:0 0 16px rgba(255,166,0,0.6); margin:0; }
+        #overlay p { color:rgba(255,255,255,0.8); font-size:13px; max-width:480px; text-align:center; line-height:1.7; margin:0; }
+        .btn { pointer-events:auto; cursor:pointer; padding:13px 30px; border:1px solid #ffaa00;
+            background:transparent; color:#ffaa00; letter-spacing:3px; font-family:inherit; font-size:14px;
+            border-radius:4px; transition:.2s; }
+        .btn:hover { background:#ffaa00; color:#000; box-shadow:0 0 22px rgba(255,166,0,0.5); }
+        #mouseBtn { opacity:.85; font-size:12px; padding:9px 22px; }
+        #err { color:#ff6b6b; font-size:12px; max-width:520px; text-align:center; min-height:16px; line-height:1.6; white-space:pre-wrap; }
+        .build { font-size:11px; opacity:.5; letter-spacing:2px; }
+
+        #webcam-preview {
+            position:absolute; bottom:20px; right:20px; width:160px; height:120px; z-index:10;
+            border:2px solid #333; border-radius:8px; opacity:0.75; transform:scaleX(-1);
+        }
+        #engine-status { position:absolute; top:18px; right:18px; z-index:10; font-size:11px; color:#ffaa00;
+            background:rgba(0,0,0,0.45); padding:6px 10px; border-radius:6px; pointer-events:none;
+            font-family:ui-monospace,monospace; max-width:300px; text-align:right; line-height:1.35; }
+    </style>
+</head>
+<body>
+
+    <video id="input-video"></video>
+    <div id="canvas-container"></div>
+    <canvas id="fx"></canvas>
+    <canvas id="webcam-preview"></canvas>
+
+    <div id="ui-layer">
+        <h1>粒子星球 · 气象台</h1>
+        <div class="instruction">
+            🖐 <b>左手</b>：左右/上下移动 = 旋转星球（已支持<b>上下</b>）<br>
+            🌤 <b>右手</b>：张开=雨 · ✌=花瓣 · 1/3指=叶子 · 握拳=停<br>
+            🤏 <b>双手</b>上下推拉 = 缩放星球（两手一起上推=放大，下压=缩小）<br>
+            ⚡双拳靠近=漩涡 · ✋双手快合=闪电+雷 · 💨画圈=起风<br>
+            🖱 无摄像头：拖拽旋转(含上下) / 滚轮缩放
+        </div>
+        <div id="gesture-status" class="status">等待手势...</div>
+        <div id="weather-status" class="status2"></div>
+    </div>
+
+    <div id="engine-status">识别引擎：未启动</div>
+
+    <div id="overlay">
+        <h2>粒子星球 · 气象台</h2>
+        <p>双手手势控制的橙色粒子星球 + 实时天气。左手转星球、右手造雨/花/叶，双手还能缩放、召唤闪电漩涡。<br>没有摄像头也能玩——点「鼠标体验」先看效果。</p>
+        <button id="startBtn" class="btn">开启摄像头 ▶</button>
+        <button id="mouseBtn" class="btn">鼠标体验 ▶</button>
+        <div id="err"></div>
+        <div class="build">BUILD 20260814-v24 · 看不到此编号说明是旧缓存，请 Ctrl+F5 强刷</div>
+    </div>
+
+    <!-- 普通脚本顺序加载：全局 THREE -> 本地识别引擎（模型已在站内，中国网络可直接跑） -->
+    <script src="./three.min.js"></script>
+    <script src="./@mediapipe/hands/hands.js"></script>
+    <script src="./@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+    <!-- 主逻辑：普通脚本（非 module，兼容性最强） -->
+    <script>
+    (function () {
+      'use strict';
+
+      // 全局错误兜底：任何报错都显示到页面，不再"毫无反应"
+      function showError(msg) {
+        var el = document.getElementById('err');
+        if (el) { el.style.color = '#ff6b6b'; el.textContent = msg; }
+        console.error('[星球气象台]', msg);
+      }
+      window.addEventListener('error', function (e) {
+        showError('页面错误：' + (e && e.message ? e.message : e) +
+          ' ｜ 若一直如此，请改用本机 Chrome/Edge，并确认链接为 https。');
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        showError('运行时错误：' + (e && e.reason ? (e.reason.message || e.reason) : e));
+      });
+
+      if (typeof THREE === 'undefined') {
+        showError('⚠️ Three.js 未加载（three.min.js 缺失或被拦截）。请刷新，或改用本机浏览器打开。');
+        return;
+      }
+
+      // ==========================================================
+      // 1. 配置
+      // ==========================================================
+      var CONFIG = {
+        planetColor: 0xff6600,
+        ringColor: 0xffffff,
+        particleCount: 8000,
+        ringParticleCount: 4000,
+        minDistance: 120,
+        maxDistance: 1400,
+        defaultDistance: 320,
+        rotationGain: 3.0,      // 手掌位移 -> 旋转角 的直接增益（越小越精细、越好精确控制）
+        zoomKick: 2.5         // 双手推拉缩放：每像素垂直位移 -> 半径变化量（越大越灵敏）
+      };
+
+      // 相机/星球视角状态
+      var ctrl = {
+        radius: CONFIG.defaultDistance,
+        theta: Math.PI / 2,     // 俯仰（上下旋转）
+        phi: Math.PI / 2,       // 偏航（左右旋转）
+        angVelX: 0, angVelY: 0, // 当前角速度（带惯性）
+        targetAngVelX: 0, targetAngVelY: 0,
+        zoomTarget: null        // 双手推拉缩放的目标半径（null=不干预、缓缓回弹默认）
+      };
+
+      var scene, camera, renderer, planetSystem, ringSystem1, ringSystem2, time = 0;
+
+      // ==========================================================
+      // 2. Three.js 星球
+      // ==========================================================
+      function createParticleTexture() {
+        var canvas = document.createElement('canvas');
+        canvas.width = 32; canvas.height = 32;
+        var ctx = canvas.getContext('2d');
+        var gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.2, 'rgba(255,255,255,0.8)');
+        gradient.addColorStop(0.5, 'rgba(255,255,255,0.2)');
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 32, 32);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function initThree() {
+        var container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.0005);
+
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 3000);
+        camera.position.set(0, 0, CONFIG.defaultDistance);
+
+        renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setClearColor(0x000000, 1);
+        container.appendChild(renderer.domElement);
+
+        var tex = createParticleTexture();
+
+        // 星球
+        var geo = new THREE.BufferGeometry();
+        var pos = [], sizes = [];
+        for (var i = 0; i < CONFIG.particleCount; i++) {
+          var u = Math.random(), v = Math.random();
+          var th = 2 * Math.PI * u, ph = Math.acos(2 * v - 1), r = 50;
+          if (Math.random() > 0.8) r = 50 * Math.random();
+          pos.push(r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), r * Math.cos(ph));
+          sizes.push(Math.random() * 2 + 1);
+        }
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
+        var mat = new THREE.PointsMaterial({
+          color: CONFIG.planetColor, size: 4, map: tex,
+          transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        planetSystem = new THREE.Points(geo, mat);
+        scene.add(planetSystem);
+
+        // 星环
+        function createRing(rIn, rOut, count, tiltX, tiltZ) {
+          var g = new THREE.BufferGeometry(), p = [];
+          for (var k = 0; k < count; k++) {
+            var a = Math.random() * Math.PI * 2, rr = THREE.MathUtils.lerp(rIn, rOut, Math.random());
+            p.push(rr * Math.cos(a), (Math.random() - 0.5) * 2, rr * Math.sin(a));
+          }
+          g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+          var m = new THREE.PointsMaterial({
+            color: CONFIG.ringColor, size: 3, map: tex,
+            transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
+          });
+          var s = new THREE.Points(g, m); s.rotation.x = tiltX; s.rotation.z = tiltZ; return s;
+        }
+        ringSystem1 = createRing(70, 110, CONFIG.ringParticleCount, Math.PI / 3, Math.PI / 6);
+        ringSystem2 = createRing(80, 140, CONFIG.ringParticleCount, -Math.PI / 4, -Math.PI / 8);
+        scene.add(ringSystem1); scene.add(ringSystem2);
+
+        window.addEventListener('resize', onWindowResize);
+      }
+
+      function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeFx();
+      }
+
+      // ==========================================================
+      // 3. 天气叠加层（2D Canvas）
+      // ==========================================================
+      var fx = document.getElementById('fx');
+      var fctx = fx.getContext('2d');
+      var FW = 0, FH = 0;
+      function resizeFx() { FW = fx.width = window.innerWidth; FH = fx.height = window.innerHeight; }
+      resizeFx();
+
+      var WIND = 0.5, STIR_R = 250;
+      var BREEZE = 0.15;  // 花瓣/叶子固有的轻微飘风（无手势时也自然飘）
+      var parts = [], MAX_PARTS = 2200;
+      var circleState = {};            // 画圈检测（按手）
+      var windBoost = 0;               // 起风强度（带符号）
+      var vortex = { x: 0, y: 0, active: false };
+      var flash = 0, bolt = null, lastLightning = 0;
+      var prevPairDist = null, audioCtx = null, pushPrevY = null;  // pushPrevY: 双手推拉缩放用的上一帧两手中心点 y
+
+      function makeRain(x, y) {
+        var d = Math.random();
+        return { kind: 'rain', x: x, y: y,
+          vx: WIND + (Math.random() * 2 - 1) * 0.35,
+          vy: 9 + d * 15, len: 9 + d * 22, w: 0.6 + d * 1.4, a: 0.16 + d * 0.4 };
+      }
+      function spawnBaseline() {
+        var n = 7;   // 常驻雨量（原先会被"拨云"减弱，拨云功能已移除）
+        for (var i = 0; i < n; i++) parts.push(makeRain(Math.random() * FW, -20));
+        if (parts.length > MAX_PARTS) parts.splice(0, parts.length - MAX_PARTS);
+      }
+      var PETALS = [['#f7a8c8', '#ffdcec'], ['#ef8fb6', '#ffc6dc'], ['#f3bcd9', '#fff2f8'], ['#e79bc6', '#ffd9ee']];
+      var LEAVES = [['#5f9e34', '#bfe08a'], ['#6fae3e', '#cdeea0'], ['#cf8a2b', '#f3c878'], ['#b8502b', '#e89a6a']];
+      function makeSpecial(x, y, kind) {
+        var pal = kind === 'petal' ? PETALS : LEAVES;
+        var c = pal[(Math.random() * pal.length) | 0];
+        var spd = 0.4 + Math.random() * 0.7;                 // 下落初速
+        return {
+          kind: kind,
+          x: x + (Math.random() * 2 - 1) * 60,
+          y: y - 10 - Math.random() * 40,
+          vx: (Math.random() * 2 - 1) * 0.6,
+          vy: spd,
+          grav: 0.003 + Math.random() * 0.004,              // 重力（趋向终端速度）
+          // 自然飘摆
+          swayPhase: Math.random() * 6.28,
+          swayFreq: 0.02 + Math.random() * 0.03,
+          swayAmp: 0.5 + Math.random() * 1.1,
+          drift: (Math.random() * 2 - 1) * 0.3,
+          // 翻面 / 翻滚
+          flipPhase: Math.random() * 6.28,
+          flipFreq: 0.03 + Math.random() * 0.05,
+          flipAmp: 0.25 + Math.random() * 0.5,
+          rot: Math.random() * 6.28,
+          spin: (Math.random() * 2 - 1) * 0.03,
+          // 形状 / 外观
+          size: (kind === 'petal' ? 6 : 7) + Math.random() * 5,
+          widthK: 0.7 + Math.random() * 0.5,                 // 花瓣胖瘦
+          c1: c[0], c2: c[1],
+          a: 0, age: 0,
+          life: 320 + ((Math.random() * 120) | 0)
+        };
+      }
+      function spawnSpecial(h, kind) {
+        var sp = Math.hypot(h.vx, h.vy);
+        var n = 1 + (sp > 5 ? 1 : 0);                       // 手越快撒得越多
+        for (var i = 0; i < n; i++) {
+          var q = makeSpecial(h.x, h.y, kind);
+          q.vx += h.vx * 0.25; q.vy += h.vy * 0.1;          // 被手「带」出去的初速
+          parts.push(q);
+        }
+        if (parts.length > MAX_PARTS) parts.splice(0, parts.length - MAX_PARTS);
+      }
+
+      function weatherUpdate() {
+        for (var i = parts.length - 1; i >= 0; i--) {
+          var p = parts[i];
+          if (p.kind === 'rain') {
+            for (var h = 0; h < activeHands.length; h++) {
+              var hd = activeHands[h];
+              if (hd.mode !== 'rain') continue;
+              var dx = p.x - hd.x, dy = p.y - hd.y, dist = Math.hypot(dx, dy);
+              if (dist < STIR_R) {
+                var wgt = 1 - dist / STIR_R;
+                p.vx += hd.vx * wgt * 0.45; p.vy += hd.vy * wgt * 0.22;
+                if (dist > 6) { p.x += (dx / dist) * wgt * 2.4; p.y += (dy / dist) * wgt * 1.1; }
+              }
+            }
+            if (vortex.active) {
+              var vdx = p.x - vortex.x, vdy = p.y - vortex.y, vd = Math.hypot(vdx, vdy);
+              if (vd < 270 && vd > 4) {
+                var vw = 1 - vd / 270, ang = Math.atan2(vdy, vdx);
+                p.vx += -Math.sin(ang) * 3.2 * vw - (vdx / vd) * 1.6 * vw;
+                p.vy += Math.cos(ang) * 3.2 * vw - (vdy / vd) * 1.6 * vw;
+              }
+            }
+            if (windBoost) p.vx += windBoost * 0.06;
+            p.vx = Math.max(-12, Math.min(12, p.vx));
+            p.x += p.vx; p.y += p.vy;
+            if (p.y > FH + 30 || p.x < -50 || p.x > FW + 50) parts.splice(i, 1);
+          } else {
+            p.age++;
+            // 重力 + 终端速度
+            p.vy += p.grav; if (p.vy > 1.8) p.vy = 1.8;
+            // 自然飘摆（正弦 ± 微风 ± 手势风）
+            p.swayPhase += p.swayFreq;
+            var sway = Math.sin(p.swayPhase) * p.swayAmp;
+            p.x += p.vx + sway + p.drift + BREEZE + windBoost * 0.04;
+            p.y += p.vy;
+            // 翻面 + 自转
+            p.flipPhase += p.flipFreq;
+            p.rot += p.spin;
+            // 淡入淡出（更柔和）
+            if (p.age < 18) p.a = p.age / 18 * 0.95;
+            else if (p.life - p.age < 40) p.a = Math.max(0, (p.life - p.age) / 40) * 0.95;
+            else p.a = 0.95;
+            p.life--;
+            if (p.life <= 0 || p.y > FH + 40) parts.splice(i, 1);
+          }
+        }
+      }
+
+      var drops = [];
+      function newDrop(anywhere) {
+        return { x: Math.random() * FW, y: anywhere ? Math.random() * FH : -10,
+          r: 2 + Math.random() * 5, sliding: false, vy: 0, trail: [] };
+      }
+      function initDrops() { for (var i = 0; i < 44; i++) drops.push(newDrop(true)); }
+      function drawDroplets() {
+        for (var i = 0; i < drops.length; i++) {
+          var d = drops[i];
+          if (d.sliding) {
+            d.vy += 0.12; d.y += d.vy; d.trail.push({ x: d.x, y: d.y });
+            if (d.trail.length > 14) d.trail.shift();
+            fctx.strokeStyle = 'rgba(200,220,255,.10)'; fctx.lineWidth = d.r * 0.8;
+            fctx.beginPath(); fctx.moveTo(d.trail[0].x, d.trail[0].y);
+            for (var t = 0; t < d.trail.length; t++) fctx.lineTo(d.trail[t].x, d.trail[t].y);
+            fctx.stroke();
+            if (d.y > FH + 10) Object.assign(d, newDrop(false));
+          } else if (Math.random() < 0.005) { d.sliding = true; d.vy = 0.5; d.trail = [{ x: d.x, y: d.y }]; }
+          var g = fctx.createRadialGradient(d.x - d.r * 0.3, d.y - d.r * 0.3, 0.5, d.x, d.y, d.r);
+          g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(170,200,255,.18)'); g.addColorStop(1, 'rgba(120,150,210,.05)');
+          fctx.fillStyle = g; fctx.beginPath(); fctx.arc(d.x, d.y, d.r, 0, 6.28); fctx.fill();
+        }
+      }
+      function drawPetal(p) {
+        fctx.save(); fctx.translate(p.x, p.y);
+        fctx.rotate(p.rot);
+        var sx = Math.cos(p.flipPhase) * p.flipAmp + (1 - p.flipAmp);   // 翻面缩放（始终 >0）
+        fctx.scale(sx, 1);
+        var g = fctx.createLinearGradient(0, -p.size, 0, p.size);
+        g.addColorStop(0, p.c2); g.addColorStop(1, p.c1);
+        fctx.globalAlpha = p.a; fctx.fillStyle = g;
+        fctx.beginPath(); fctx.moveTo(0, -p.size);
+        fctx.quadraticCurveTo(p.size * 0.95 * p.widthK, 0, 0, p.size);
+        fctx.quadraticCurveTo(-p.size * 0.95 * p.widthK, 0, 0, -p.size); fctx.fill();
+        fctx.globalAlpha = p.a * 0.4; fctx.fillStyle = 'rgba(255,255,255,.6)';
+        fctx.beginPath(); fctx.ellipse(-p.size * 0.18 * p.widthK, -p.size * 0.12, p.size * 0.14, p.size * 0.34, 0, 0, 6.28); fctx.fill();
+        fctx.restore();
+      }
+      function drawLeaf(p) {
+        fctx.save(); fctx.translate(p.x, p.y);
+        fctx.rotate(p.rot);
+        var sx = Math.cos(p.flipPhase) * p.flipAmp + (1 - p.flipAmp);
+        fctx.scale(sx, 1);
+        var g = fctx.createLinearGradient(0, -p.size, 0, p.size);
+        g.addColorStop(0, p.c2); g.addColorStop(1, p.c1);
+        fctx.globalAlpha = p.a; fctx.fillStyle = g;
+        fctx.beginPath(); fctx.moveTo(0, -p.size);
+        fctx.quadraticCurveTo(p.size * 0.6 * p.widthK, 0, 0, p.size);
+        fctx.quadraticCurveTo(-p.size * 0.6 * p.widthK, 0, 0, -p.size); fctx.fill();
+        fctx.globalAlpha = p.a * 0.4; fctx.strokeStyle = 'rgba(40,60,20,.55)';
+        fctx.lineWidth = Math.max(0.6, p.size * 0.06);
+        fctx.beginPath(); fctx.moveTo(0, -p.size * 0.9); fctx.lineTo(0, p.size * 0.9); fctx.stroke();
+        fctx.restore();
+      }
+      function drawVortex(cx, cy) {
+        fctx.save(); fctx.translate(cx, cy);
+        var t = performance.now() / 300;
+        for (var a = 0; a < 5; a++) {
+          fctx.rotate(0.4);
+          fctx.strokeStyle = 'rgba(150,190,255,' + (0.18 + 0.05 * a) + ')'; fctx.lineWidth = 2;
+          fctx.beginPath();
+          for (var r = 0; r < 150; r += 6) {
+            var ang = t + r * 0.06 + a, x = Math.cos(ang) * r, y = Math.sin(ang) * r;
+            if (r === 0) fctx.moveTo(x, y); else fctx.lineTo(x, y);
+          }
+          fctx.stroke();
+        }
+        fctx.restore();
+      }
+      function playThunder() {
+        if (!audioCtx) return;
+        var dur = 1.8, sr = audioCtx.sampleRate;
+        var buf = audioCtx.createBuffer(1, sr * dur, sr), d = buf.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+        var src = audioCtx.createBufferSource(); src.buffer = buf;
+        var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+        var g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.9, audioCtx.currentTime + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        src.connect(lp); lp.connect(g); g.connect(audioCtx.destination); src.start();
+        var c = audioCtx.createBufferSource(); c.buffer = buf;
+        var hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1600;
+        var g2 = audioCtx.createGain();
+        g2.gain.setValueAtTime(0.6, audioCtx.currentTime);
+        g2.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+        c.connect(hp); hp.connect(g2); g2.connect(audioCtx.destination); c.start();
+      }
+      function triggerLightning(x, y) {
+        flash = 1; bolt = [{ x: x, y: 0 }];
+        var cy = 0, cx = x;
+        while (cy < y) { cy += 30 + Math.random() * 40; cx = x + (Math.random() * 2 - 1) * 40; bolt.push({ x: cx, y: cy }); }
+        bolt.push({ x: x, y: y });
+        playThunder();
+      }
+
+      function weatherDraw() {
+        fctx.clearRect(0, 0, FW, FH);
+        drawDroplets();
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i];
+          if (p.kind !== 'rain') continue;
+          fctx.strokeStyle = 'rgba(178,206,255,' + p.a + ')'; fctx.lineWidth = p.w;
+          fctx.beginPath(); fctx.moveTo(p.x, p.y); fctx.lineTo(p.x - p.vx * 1.2, p.y + p.len); fctx.stroke();
+        }
+        for (var j = 0; j < parts.length; j++) {
+          var q = parts[j];
+          if (q.kind === 'rain') continue;
+          if (q.kind === 'petal') drawPetal(q); else drawLeaf(q);
+        }
+        if (vortex.active) drawVortex(vortex.x, vortex.y);
+        for (var h = 0; h < activeHands.length; h++) {
+          var hd = activeHands[h];
+          fctx.strokeStyle = 'rgba(255,255,255,.28)'; fctx.lineWidth = 1.5;
+          fctx.beginPath(); fctx.arc(hd.x, hd.y, 12, 0, 6.28); fctx.stroke();
+        }
+        if (flash > 0.01) {
+          if (bolt) {
+            fctx.save();
+            fctx.strokeStyle = 'rgba(255,255,210,' + Math.min(1, flash * 1.4) + ')';
+            fctx.shadowColor = 'rgba(180,210,255,.9)'; fctx.shadowBlur = 18; fctx.lineWidth = 2.5;
+            fctx.beginPath(); fctx.moveTo(bolt[0].x, bolt[0].y);
+            for (var b = 1; b < bolt.length; b++) fctx.lineTo(bolt[b].x, bolt[b].y);
+            fctx.stroke(); fctx.restore();
+          }
+          fctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.55) + ')'; fctx.fillRect(0, 0, FW, FH);
+        }
+      }
+
+      // 每帧：生成粒子 + 组合彩蛋状态衰减
+      function weatherTick() {
+        spawnBaseline();
+        for (var h = 0; h < activeHands.length; h++) {
+          var hd = activeHands[h];
+          if (hd.mode === 'rain') {
+            var sp = Math.hypot(hd.vx, hd.vy);
+            if (sp > 4) {
+              for (var i = 0; i < 2; i++) {
+                var r = makeRain(hd.x + (Math.random() * 2 - 1) * 30, hd.y);
+                r.vx = hd.vx * 0.45 + (Math.random() * 2 - 1);
+                r.vy = 4 + hd.vy * 0.3 + Math.random() * 3;
+                parts.push(r);
+              }
+              if (parts.length > MAX_PARTS) parts.splice(0, parts.length - MAX_PARTS);
+            }
+          } else if (hd.mode === 'petal') spawnSpecial(hd, 'petal');
+          else if (hd.mode === 'leaf') spawnSpecial(hd, 'leaf');
+        }
+        windBoost *= 0.95; if (Math.abs(windBoost) < 0.05) windBoost = 0;
+        flash *= 0.84;
+      }
+
+      // ==========================================================
+      // 4. 手势识别（双手）
+      // ==========================================================
+      var previewCanvas = document.getElementById('webcam-preview');
+      var previewCtx = previewCanvas.getContext('2d');
+      previewCanvas.width = 160; previewCanvas.height = 120;
+
+      var activeHands = [];   // 当前帧识别到的手（含屏幕坐标 + 模式）
+      var prevPalm = {};      // 各手上一帧手掌位置（用于算速度/旋转）
+      var lastHandTime = 0;
+      var cbCount = 0, lastLandmarks = 0;   // 诊断：onResults 回调次数 / 当前帧识别到的手点数
+      var statusEl = document.getElementById('gesture-status');
+      var weatherStatusEl = document.getElementById('weather-status');
+
+      function countFingers(lm, label) {
+        var c = 0;
+        // 放宽：指尖只需略高于 PIP 即可判为「伸出」（原 -0.02，现 -0.01，更易识别张手/比手势）
+        function up(tip, pip) { return lm[tip].y < lm[pip].y - 0.01; }
+        if (up(8, 6)) c++; if (up(12, 10)) c++; if (up(16, 14)) c++; if (up(20, 18)) c++;
+        var thumb = false;
+        if (label === 'Right') thumb = lm[4].x < lm[3].x - 0.01; else thumb = lm[4].x > lm[3].x + 0.01;
+        return c + (thumb ? 1 : 0);
+      }
+      function classify(lm, label) {
+        var c = countFingers(lm, label);
+        if (c === 0) return 'calm';
+        if (c >= 4) return 'rain';
+        if (c === 2) return 'petal';
+        return 'leaf';
+      }
+      var MODE_LABEL = { calm: '停', rain: '雨', leaf: '叶子', petal: '花瓣' };
+      var HAND_LABEL = { Left: '左手', Right: '右手' };
+      // 手掌中心（5 个掌根点均值），并镜像 x 以匹配自拍直觉
+      function palmScreen(lm) {
+        var sx = 0, sy = 0;
+        [0, 5, 9, 13, 17].forEach(function (i) { sx += lm[i].x; sy += lm[i].y; });
+        return { x: (1 - sx / 5) * FW, y: (sy / 5) * FH, nx: 1 - sx / 5, ny: sy / 5 };
+      }
+
+      function onResults(res) {
+        cbCount++;
+        var pairHint = '';   // 双手时显示「间距/合拢速度」，用于学会触发打雷
+        try {
+          // 预览骨架
+          previewCtx.save();
+          previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          if (res.image) previewCtx.drawImage(res.image, 0, 0, previewCanvas.width, previewCanvas.height);
+
+          activeHands = [];
+          if (res.multiHandLandmarks && res.multiHandLandmarks.length) {
+            lastLandmarks = res.multiHandLandmarks.length;
+            lastHandTime = Date.now();
+            var seen = {};
+            var dbg = [];
+            res.multiHandLandmarks.forEach(function (lm, i) {
+              var label = res.multiHandedness[i] ? res.multiHandedness[i].label : 'Right';
+              var ps = palmScreen(lm);
+              var mode = classify(lm, label);
+              // 手掌速度（平滑）
+              var prev = prevPalm[label] || { x: ps.x, y: ps.y, vx: 0, vy: 0 };
+              var rawVx = Math.max(-60, Math.min(60, ps.x - prev.x));
+              var rawVy = Math.max(-60, Math.min(60, ps.y - prev.y));
+              var vx = rawVx * 0.5 + prev.vx * 0.5;
+              var vy = rawVy * 0.5 + prev.vy * 0.5;
+              prevPalm[label] = { x: ps.x, y: ps.y, vx: vx, vy: vy };
+
+              // 画圈检测 -> 起风
+              var cs = circleState[label] || { cx: ps.x, cy: ps.y, lastAng: 0, angAcc: 0 };
+              cs.cx = cs.cx * 0.9 + ps.x * 0.1; cs.cy = cs.cy * 0.9 + ps.y * 0.1;
+              var ang = Math.atan2(ps.y - cs.cy, ps.x - cs.cx);
+              var d = ang - cs.lastAng;
+              while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+              cs.lastAng = ang; cs.angAcc += d;
+              var sp = Math.hypot(vx, vy);
+              // 画圈起风：阈值放宽（角度累积 3→2，速度 2.5→1.8），轻轻画圈就能起风
+              if (Math.abs(cs.angAcc) > 2 && sp > 1.8) windBoost = Math.sign(cs.angAcc) * Math.min(7, Math.abs(cs.angAcc) * 0.9);
+              else cs.angAcc *= 0.9;
+              circleState[label] = cs;
+
+              activeHands.push({ label: label, x: ps.x, y: ps.y, vx: vx, vy: vy, mode: mode, lm: lm });
+              seen[label] = true;
+              // 预览骨架上画点
+              if (window.HAND_CONNECTIONS && window.drawConnectors && window.drawLandmarks) {
+                window.drawConnectors(previewCtx, lm, window.HAND_CONNECTIONS, { color: '#00FF00', lineWidth: 2 });
+                window.drawLandmarks(previewCtx, lm, { color: '#FF0000', lineWidth: 1, radius: 2 });
+              }
+              dbg.push((HAND_LABEL[label] || label) + ' 手指' + countFingers(lm, label) + '·' + MODE_LABEL[mode]);
+            });
+            for (var k in prevPalm) if (!seen[k]) delete prevPalm[k];
+            for (var c in circleState) if (!seen[c]) delete circleState[c];
+
+            // ---- 左手=旋转（含上下），右手=气象 ----
+            var rotHand = activeHands.find(function (h) { return h.label === 'Left'; }) ||
+                         activeHands.find(function (h) { return h.label === 'Right'; });
+            var wxHand = activeHands.find(function (h) { return h.label === 'Right'; }) ||
+                         activeHands.find(function (h) { return h.label === 'Left'; });
+            // 归一化手掌位移 -> 旋转角（直接映射、无惯性溢出，手停即停=更精确）
+            var twoHands = activeHands.length === 2;
+            if (rotHand) {
+              var p = prevPalm[rotHand.label];
+              var velX = (p ? p.vx : 0) / FW;
+              var velY = (p ? p.vy : 0) / FH;
+              var DEAD = 0.0015;   // 死区：微小手抖不计入，避免星球自己乱转
+              if (Math.abs(velX) < DEAD) velX = 0;
+              if (Math.abs(velY) < DEAD) velY = 0;
+              ctrl.phi   -= velX * CONFIG.rotationGain;
+              // 双手推拉缩放模式下，左手上下移动专用于「推拉缩放」，不再同时驱动上下旋转，避免打架
+              if (!twoHands) {
+                ctrl.theta = Math.max(0.2, Math.min(Math.PI - 0.2, ctrl.theta - velY * CONFIG.rotationGain));
+              }
+            }
+
+            // ---- 双手组合彩蛋 ----
+            if (activeHands.length === 2) {
+              var A = activeHands[0], B = activeHands[1];
+              var dist = Math.hypot(A.x - B.x, A.y - B.y);
+              // 缩放（方案B：双手推拉镜头）：取两手中心点的垂直位移
+              //   手上推(cy 变小) => 拉近(半径减小，星球变大)；手下压(cy 变大) => 拉远(半径增大，星球变小)
+              var cyc = (A.y + B.y) / 2;
+              var dyPush = cyc - (pushPrevY == null ? cyc : pushPrevY);   // 负=上推, 正=下压
+              if (Math.abs(dyPush) < 1.2) dyPush = 0;                     // 死区：抵消手抖
+              pushPrevY = cyc;
+              if (dyPush !== 0) {
+                var zbase = (ctrl.zoomTarget == null) ? ctrl.radius : ctrl.zoomTarget;
+                ctrl.zoomTarget = Math.max(CONFIG.minDistance, Math.min(CONFIG.maxDistance, zbase - dyPush * CONFIG.zoomKick));
+              }
+              // 漩涡：双拳靠近（间距阈值 240→280，更易靠近即触发）
+              if (A.mode === 'calm' && B.mode === 'calm' && dist < 280) {
+                vortex.x = (A.x + B.x) / 2; vortex.y = (A.y + B.y) / 2; vortex.active = true;
+              } else vortex.active = false;
+              // 闪电：双手快速合拢（进一步放宽——间距 240→280、合拢 12→8、冷却 900→700ms）
+              var now = performance.now();
+              var closing = prevPairDist != null ? (prevPairDist - dist) : 0; // 正=正在合拢
+              if (dist < 280 && closing > 8 && now - lastLightning > 700) {
+                triggerLightning((A.x + B.x) / 2, (A.y + B.y) / 2);
+                lastLightning = now;
+              }
+              prevPairDist = dist;
+              // 打雷教学提示：显示间距/合拢速度，达标项变绿，方便学会怎么拍
+              pairHint = ' ｜ ⚡间距' + (dist | 0) + (dist < 280 ? '✓' : '(需<280)') +
+                         ' 合拢' + (closing | 0) + (closing > 8 ? '✓' : '(需>8)');
+            } else {
+              vortex.active = false; ctrl.zoomTarget = null; prevPairDist = null; pushPrevY = null;
+            }
+
+            // 状态文字
+            statusEl.innerText = '星球：' + (rotHand ? (HAND_LABEL[rotHand.label] + ' 旋转') : '自转');
+            statusEl.style.color = '#00ffcc';
+            var wx = wxHand ? (HAND_LABEL[wxHand.label] + '：' + MODE_LABEL[wxHand.mode]) : '无气象手';
+            weatherStatusEl.innerText = '天气：' + wx +
+              (vortex.active ? ' ｜ 🌪漩涡' : '') +
+              (windBoost ? ' ｜ 💨风' : '') +
+              (flash > 0.05 ? ' ｜ ⚡打雷!' : '') +
+              (pairHint || '');
+            weatherStatusEl.style.color = '#ff8ec2';
+          } else {
+            lastLandmarks = 0;
+            activeHands = []; prevPalm = {}; circleState = {}; vortex.active = false; ctrl.zoomTarget = null; prevPairDist = null; pushPrevY = null;
+            statusEl.innerText = '未检测到手（画面正常·已送帧）'; statusEl.style.color = '#888';
+            weatherStatusEl.innerText = '';
+          }
+          previewCtx.restore();
+        } catch (e) {
+          console.error('[onResults 异常]', e);
+          try { previewCtx.restore(); } catch (_) {}
+        }
+      }
+
+      // ==========================================================
+      // 5. 动画主循环
+      // ==========================================================
+      function updateCamera() {
+        // 旋转：在 onResults 中已按手位移直接施加（手停即停，无惯性溢出）；无手时缓慢自转
+        if (activeHands.length === 0) ctrl.phi += 0.0009;
+        ctrl.theta = Math.max(0.2, Math.min(Math.PI - 0.2, ctrl.theta));
+
+        if (ctrl.zoomTarget != null) {
+          ctrl.radius += (ctrl.zoomTarget - ctrl.radius) * 0.12;
+        } else {
+          ctrl.radius += (CONFIG.defaultDistance - ctrl.radius) * 0.02;      // 缓缓回弹到默认
+        }
+        ctrl.radius = Math.max(CONFIG.minDistance, Math.min(CONFIG.maxDistance, ctrl.radius));
+
+        camera.position.x = ctrl.radius * Math.sin(ctrl.theta) * Math.sin(ctrl.phi);
+        camera.position.y = ctrl.radius * Math.cos(ctrl.theta);
+        camera.position.z = ctrl.radius * Math.sin(ctrl.theta) * Math.cos(ctrl.phi);
+        camera.lookAt(0, 0, 0);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        time += 0.005;
+        if (planetSystem) planetSystem.rotation.y = time * 0.1;
+        if (ringSystem1) ringSystem1.rotation.z -= 0.002;
+        if (ringSystem2) ringSystem2.rotation.z += 0.003;
+        updateCamera();
+        renderer.render(scene, camera);
+        // 天气
+        weatherTick();
+        weatherUpdate();
+        weatherDraw();
+      }
+
+      // ==========================================================
+      // 6. MediaPipe 初始化（本地依赖 + 点击授权 + 手动帧泵）
+      // ==========================================================
+      var handsStarted = false;
+      var engineStatusEl = document.getElementById('engine-status');
+      function setEngine(msg, color) {
+        if (engineStatusEl) { engineStatusEl.textContent = '识别引擎：' + msg; engineStatusEl.style.color = color || '#ffaa00'; }
+      }
+      function initMediaPipe() {
+        if (handsStarted) return;
+        if (typeof window.Hands === 'undefined') {
+          showError('⚠️ 本地识别脚本未加载（hands.js 缺失），请刷新重试。'); return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError('当前环境不支持摄像头（非 https/localhost）。请用本机 Chrome/Edge 打开 https 链接，或双击 start-local.bat 用 localhost。'); return;
+        }
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+        handsStarted = true;
+        var videoElement = document.getElementById('input-video');
+        setEngine('正在请求摄像头权限…', '#ffaa00');
+        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } })
+          .then(function (stream) {
+            videoElement.srcObject = stream;
+            videoElement.play();
+            setEngine('权限已给，正在加载识别模型…（首次约需几秒）', '#ffaa00');
+            var hands = new window.Hands({ locateFile: function (f) { return './@mediapipe/hands/' + f; } });
+            // 置信度从 0.5 降到 0.4：更易检测到手（光线/角度稍差也能识别），降低「识别不到手」的概率
+            hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
+            hands.onResults(onResults);
+            // 帧泵：串行发送 + 时间节流（最多 ~20fps）。
+            // 关键：绝不用 .finally 释放锁——MediaPipe legacy 的 send 返回对象可能无 finally，
+            // 会直接抛错导致 inFlight 永久锁死、帧循环全停、预览黑屏。改用「两回调 + 链式 release」，
+            // 并加 3s 超时兜底（万一某次 send 既不解也不拒，强制释放）。
+            var sentCount = 0, sendErr = 0, inFlight = false, lastPump = 0, inflightAt = 0;
+            function pump() {
+              requestAnimationFrame(pump);
+              var now = performance.now();
+              if (inFlight) {
+                if (now - inflightAt > 3000) { inFlight = false; sendErr++; }  // 超时兜底，防永久卡死
+                else return;
+              }
+              if ((now - lastPump) < 50) return;
+              if (videoElement.readyState >= 2 && videoElement.videoWidth > 0) {
+                inFlight = true; inflightAt = now; lastPump = now;
+                hands.send({ image: videoElement })
+                  .then(
+                    function () { sentCount++; },
+                    function (e) { sendErr++; if (sendErr <= 4) console.error('[send 错误]', e); }
+                  )
+                  .then(function () { inFlight = false; });
+              }
+            }
+            var startLoop = function () {
+              setEngine('就绪 ✓ 开始识别', '#44ff44');
+              var errEl = document.getElementById('err');
+              errEl.style.color = '#44ff44'; errEl.textContent = '摄像头已开启 · 把两只手都伸进画面';
+            };
+            if (hands.initialize) {
+              hands.initialize().then(startLoop).catch(function (e) {
+                setEngine('模型加载失败', '#ff6b6b');
+                showError('识别模型加载失败：' + (e && e.message ? e.message : e) + ' ｜ 请改用本机 Chrome/Edge 或 localhost 入口。');
+              });
+            } else { startLoop(); }
+            setInterval(function () {
+              var rs = videoElement.readyState, vw = videoElement.videoWidth;
+              var hand = lastHandTime ? ('有手·' + Math.floor((Date.now() - lastHandTime) / 1000) + 's前') : '无手';
+              // 三指标区分「引擎没回调」vs「回调了但没手」vs「正常」：
+              //   已发N帧/错N  → send 是否成功
+              //   回调C次/手点L → onResults 是否被调用、是否真检测到手
+              var diag = '发' + sentCount + '帧/错' + sendErr + ' | 回调' + cbCount + '次/手点' + lastLandmarks + ' | 视频' + rs + '/' + vw + ' | ' + hand;
+              engineStatusEl.textContent = diag;
+              // 预览兜底：引擎迟迟不回调时，直接把摄像头画面画到预览窗，
+              // 至少让用户看到自己、确认摄像头在工作中（也便于判断是引擎问题还是识别问题）
+              if (cbCount === 0 && rs >= 2 && vw > 0) {
+                try {
+                  previewCtx.save();
+                  previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                  previewCtx.drawImage(videoElement, 0, 0, previewCanvas.width, previewCanvas.height);
+                  previewCtx.restore();
+                } catch (e2) {}
+              }
+            }, 1000);
+            pump();
+          })
+          .catch(function (err) {
+            showError('摄像头启动失败：' + (err && err.message ? err.message : err) +
+              ' ｜ 若被拒绝，点地址栏左侧摄像头图标改为「允许」后刷新；或用 start-local.bat 的 localhost 入口。');
+          });
+      }
+
+      // ==========================================================
+      // 7. 鼠标兜底（拖拽=旋转含上下 / 滚轮=缩放）
+      // ==========================================================
+      function bindMouse() {
+        var dom = renderer.domElement;
+        dom.style.pointerEvents = 'auto';
+        var dragging = false, lastX = 0, lastY = 0;
+        dom.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener('pointerup', function () { dragging = false; });
+        window.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          var dx = e.clientX - lastX, dy = e.clientY - lastY;
+          lastX = e.clientX; lastY = e.clientY;
+          ctrl.phi += dx * 0.005;
+          ctrl.theta = Math.max(0.2, Math.min(Math.PI - 0.2, ctrl.theta + dy * 0.005));
+        });
+        dom.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          var zbase = (ctrl.zoomTarget == null) ? ctrl.radius : ctrl.zoomTarget;
+          ctrl.zoomTarget = Math.max(CONFIG.minDistance, Math.min(CONFIG.maxDistance, zbase + (e.deltaY > 0 ? 18 : -18)));
+        }, { passive: false });
+      }
+
+      // ==========================================================
+      // 启动
+      // ==========================================================
+      try {
+        initThree();
+        initDrops();
+        animate();
+        var overlayEl = document.getElementById('overlay');
+        document.getElementById('startBtn').addEventListener('click', function () {
+          overlayEl.style.display = 'none';
+          initMediaPipe();
+        });
+        document.getElementById('mouseBtn').addEventListener('click', function () {
+          overlayEl.style.display = 'none';
+          bindMouse();
+          statusEl.innerText = '鼠标模式：拖拽旋转(含上下) / 滚轮缩放';
+          statusEl.style.color = '#00ffcc';
+          weatherStatusEl.innerText = '天气：鼠标模式下无手势天气';
+        });
+      } catch (e) {
+        showError('初始化失败：' + (e && e.message ? e.message : e));
+      }
+    })();
+    </script>
+</body>
+</html>
